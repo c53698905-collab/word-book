@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Word Book</title>
+<meta name="description" content="Personal English vocabulary book with daily challenges and spaced review.">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Word Book">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+:root{
+  --bg:#f6f5f1;--card:#ffffff;--ink:#1f2328;--muted:#68707a;--line:#e5e1d8;
+  --pri:#0f766e;--pri-ink:#ffffff;--pri-soft:#e3f2ef;--hl:#fde68a;
+  --good:#067647;--bad:#b42318;--chip:#eef2f1;--shadow:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#121417;--card:#1c1f24;--ink:#eceef0;--muted:#9aa2ab;--line:#2c3138;
+    --pri:#2dd4bf;--pri-ink:#062a27;--pri-soft:#173733;--hl:#7a5f12;--good:#4ade80;--bad:#f87171;--chip:#252a31;--shadow:none}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  padding:calc(env(safe-area-inset-top) + 0px) 0 calc(76px + env(safe-area-inset-bottom));}
+.wrap{max-width:640px;margin:0 auto;padding:0 14px}
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 8px;border-bottom:1px solid transparent}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:22px;margin:0;letter-spacing:-.01em}
+.sub{font-size:13px;color:var(--muted)}
+.pill{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.pill.ok{color:var(--good)}.pill.err{color:var(--bad)}.pill.busy{color:var(--pri)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;box-shadow:var(--shadow)}
+.card.tight{padding:10px}
+.card h2{font-size:16px;margin:0 0 8px}
+.hero{border-color:transparent;background:linear-gradient(180deg,var(--pri-soft),var(--card) 70%)}
+.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--pri);font-weight:600}
+.bigword{font-size:28px;font-weight:700;margin:4px 0 2px;line-height:1.25;word-break:break-word}
+.bigword mark{background:linear-gradient(transparent 55%,var(--hl) 55%);color:inherit;padding:0 2px}
+.pron{color:var(--muted);font-size:14.5px;letter-spacing:.01em}
+.ex{font-style:italic;color:var(--muted)}
+p{margin:8px 0}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:var(--muted)}
+input,textarea,select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-soft)}
+textarea{resize:vertical;min-height:44px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.row>input{flex:1;min-width:0}
+.row.end{justify-content:flex-end}.row.spread{justify-content:space-between}
+.row.two>.btn{flex:1}
+.row.nowrap{flex-wrap:nowrap}
+.btn{appearance:none;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;font-size:15px;background:var(--pri);color:var(--pri-ink);cursor:pointer;min-height:42px}
+.btn.ghost{background:transparent;color:var(--pri);border:1px solid var(--line)}
+.btn.good{background:var(--good);color:#fff}.btn.bad{background:var(--bad);color:#fff}
+.btn.danger{background:transparent;color:var(--bad);border:1px solid var(--line)}
+.btn.wide{width:100%;margin-top:10px}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.5}
+.spk{border:0;background:transparent;font-size:18px;cursor:pointer;padding:2px 4px;vertical-align:middle}
+.hint{font-size:13px;color:var(--muted)}
+.hint.pad{margin:10px 4px 0}
+.center{text-align:center}
+.big{font-size:40px;font-weight:700;line-height:1.1}
+.done{color:var(--good);font-weight:600;margin-right:6px}
+.empty{text-align:center;color:var(--muted);padding:24px 8px}
+.hidden{display:none!important}
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;cursor:pointer}
+.item .w{font-weight:700;font-size:17px}
+.item .m{margin-top:2px}
+.item .ex{font-size:14px;margin-top:2px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:12.5px;color:var(--muted);margin-top:6px;align-items:center}
+.chip{background:var(--chip);border-radius:999px;padding:1px 8px}
+.dots{display:inline-flex;gap:3px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--line);display:block}.dots i.on{background:var(--pri)}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0}
+@media(min-width:520px){.tiles{grid-template-columns:repeat(4,1fr)}}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.tile b{display:block;font-size:26px}
+.tile span{font-size:12.5px;color:var(--muted)}
+.chart{display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:8px}
+.chart .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.chart .bar{width:100%;background:var(--pri);border-radius:5px 5px 2px 2px;min-height:2px;opacity:.85}
+.chart .bar.zero{background:var(--line)}
+.chart .lbl{font-size:10.5px;color:var(--muted)}
+.flash{text-align:center;padding:28px 18px;min-height:200px;display:flex;flex-direction:column;justify-content:center}
+.flash .bigword{font-size:32px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs .in{display:flex;max-width:640px;width:100%}
+nav.tabs button{flex:1;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;padding:8px 0 9px;cursor:pointer;position:relative}
+nav.tabs button .ic{display:block;font-size:20px;line-height:1.3}
+nav.tabs button.on{color:var(--pri);font-weight:600}
+.badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--bad);color:#fff;border-radius:999px;font-size:10.5px;padding:0 5px;line-height:16px;min-width:16px}
+dialog{border:0;border-radius:18px;padding:18px;width:min(560px,94vw);background:var(--card);color:var(--ink);max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+#toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#1f2328;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;z-index:20;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.status{font-size:13.5px;margin-top:8px}
+.ok-t{color:var(--good)}.warn-t{color:var(--bad)}
+code{background:var(--chip);border-radius:5px;padding:1px 5px;font-size:13px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div><h1>Word Book</h1><div class="sub" id="hdrDate"></div></div>
+  <button id="syncPill" class="pill" onclick="pillClick()">On this device</button>
+</div></header>
+
+<main class="wrap">
+  <!-- TODAY -->
+  <section id="p-today" class="page">
+    <div id="challenge"></div>
+    <div id="dueCard"></div>
+    <div class="card">
+      <h2>Add a word or phrase</h2>
+      <label for="inText">Word or phrase</label>
+      <div class="row nowrap" style="margin-top:0">
+        <input id="inText" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. touch base">
+        <button class="btn ghost" onclick="doLookup('in')">Look up</button>
+      </div>
+      <div id="inMsg" class="hint" style="margin-top:6px"></div>
+      <label for="inPron">Pronunciation</label>
+      <input id="inPron" autocomplete="off">
+      <label for="inMeaning">Meaning</label>
+      <textarea id="inMeaning" rows="2"></textarea>
+      <label for="inExample">Example sentence</label>
+      <textarea id="inExample" rows="2"></textarea>
+      <label for="inTags">Tags <span style="font-weight:400">(comma separated, e.g. work, email)</span></label>
+      <input id="inTags" autocomplete="off" autocapitalize="off">
+      <div class="row end">
+        <button class="btn ghost" onclick="clearForm()">Clear</button>
+        <button class="btn" onclick="addWord()">Save word</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- WORDS -->
+  <section id="p-words" class="page hidden">
+    <div class="card tight">
+      <input id="q" type="search" placeholder="Search words, meanings, tags" oninput="renderWords()" autocapitalize="off">
+      <div class="row nowrap">
+        <select id="fil" onchange="renderWords()" aria-label="Filter"></select>
+        <select id="sort" onchange="renderWords()" aria-label="Sort">
+          <option value="new">Newest</option><option value="az">A to Z</option><option value="due">Due soonest</option>
+        </select>
+      </div>
+    </div>
+    <div id="wordList"></div>
+  </section>
+
+  <!-- REVIEW -->
+  <section id="p-review" class="page hidden"><div id="reviewBox"></div></section>
+
+  <!-- STATS & SETTINGS -->
+  <section id="p-stats" class="page hidden">
+    <div class="tiles" id="tiles"></div>
+    <div class="card">
+      <h2>Last 14 days</h2>
+      <div class="chart" id="chart"></div>
+    </div>
+
+    <div class="card">
+      <h2>Saved on this device</h2>
+      <p class="hint" id="deviceStatus"></p>
+      <div class="row">
+        <button class="btn" onclick="exportJSON()">Download backup</button>
+        <button class="btn ghost" onclick="exportCSV()">Export CSV</button>
+        <button class="btn ghost" onclick="$('importInput').click()">Restore from backup</button>
+        <input type="file" id="importInput" accept=".json,application/json" class="hidden" onchange="importFile(this)">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Google Sheets sync <span class="hint" style="font-weight:400">(optional)</span></h2>
+      <p class="hint">Keeps your phone and laptop in step and keeps a copy in your Google Sheet. Without it, words stay on this device only.</p>
+      <label for="sheetUrl">Apps Script Web App URL</label>
+      <input type="url" id="sheetUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="row">
+        <button class="btn" onclick="connectSheet()">Connect &amp; sync</button>
+        <button class="btn ghost" onclick="sync({manual:true})">Sync now</button>
+        <button class="btn ghost" onclick="copySheetUrl()">Copy URL</button>
+        <button class="btn danger" onclick="disconnectSheet()">Disconnect</button>
+      </div>
+      <div id="sheetMsg" class="status"></div>
+    </div>
+
+    <div class="card">
+      <h2>Install on this device</h2>
+      <div id="installBox" class="status"></div>
+    </div>
+    <p class="hint center" id="aboutLine"></p>
+  </section>
+</main>
+
+<nav class="tabs"><div class="in">
+  <button id="t-today" onclick="go('today')"><span class="ic">☀️</span>Today</button>
+  <button id="t-words" onclick="go('words')"><span class="ic">📚</span>Words</button>
+  <button id="t-review" onclick="go('review')"><span class="ic">🔁</span>Review<span id="dueBadge" class="badge hidden"></span></button>
+  <button id="t-stats" onclick="go('stats')"><span class="ic">📊</span>Stats</button>
+</div></nav>
+
+<dialog id="editDlg">
+  <form method="dialog" onsubmit="return false">
+    <h2 style="margin-top:0">Edit word</h2>
+    <label for="eText">Word or phrase</label>
+    <div class="row nowrap" style="margin-top:0">
+      <input id="eText" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button type="button" class="btn ghost" onclick="doLookup('e')">Look up</button>
+    </div>
+    <div id="eMsg" class="hint" style="margin-top:6px"></div>
+    <label for="ePron">Pronunciation</label><input id="ePron" autocomplete="off">
+    <label for="eMeaning">Meaning</label><textarea id="eMeaning" rows="3"></textarea>
+    <label for="eExample">Example sentence</label><textarea id="eExample" rows="2"></textarea>
+    <label for="eTags">Tags</label><input id="eTags" autocomplete="off" autocapitalize="off">
+    <p class="hint" id="eInfo"></p>
+    <div class="row spread">
+      <button type="button" class="btn danger" onclick="deleteWord()">Delete</button>
+      <span class="row" style="margin:0">
+        <button type="button" class="btn ghost" onclick="$('editDlg').close()">Cancel</button>
+        <button type="button" class="btn" onclick="saveEdit()">Save</button>
+      </span>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+/* ============================================================
+   Word Book 2.0 — local-first vocabulary app
+   - Words are saved on this device (localStorage), works offline
+   - Optional sync + backup through your Google Apps Script web app
+   - Optional Claude auto-fill through the same Apps Script (v2)
+   ============================================================ */
+const APP_VERSION = '2.0.0';
+const KEY = 'word-book-data-v2', CKEY = 'word-book-settings-v2';
+const INTERVALS = [1, 3, 7, 14, 30, 60];          // days between reviews
+const URL_RE = /^https:\/\/script\.google\.com\/.+\/exec$/;
+
+let S = {words: [], activity: {}, deleted: {}};
+let CFG = {sheetUrl: '', lastSync: 0, lastBackup: 0, scriptVersion: 0, ai: false, persisted: false, challenge: null};
+let curTab = 'today', rv = null, editId = null, deferredInstall = null;
+let syncing = false, syncAgain = false, pushTimer = null, syncState = 'local', lookSeq = 0;
+
+/* ---------- small helpers ---------- */
+const $ = id => document.getElementById(id);
+function esc(s){return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const J = v => esc(JSON.stringify(v));            // safe JS string literal inside an HTML attribute
+function ymd(d){d = d || new Date(); const z = n => String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());}
+const today = () => ymd();
+function addDays(s, n){const p = String(s).split('-').map(Number); return ymd(new Date(p[0], p[1]-1, p[2]+n));}
+function normDate(v){const m = String(v || '').match(/^\d{4}-\d{2}-\d{2}/); return m ? m[0] : '';}
+function fmtDate(s){if(!s) return '—'; const p = s.split('-').map(Number); return new Date(p[0],p[1]-1,p[2]).toLocaleDateString(undefined,{month:'short',day:'numeric'});}
+function toList(v){if(Array.isArray(v)) return v.map(x => String(x).trim()).filter(Boolean); if(typeof v === 'string') return v.split(',').map(x => x.trim()).filter(Boolean); return [];}
+function uid(){return Date.now().toString(36) + Math.random().toString(36).slice(2,7);}
+function ago(ms){if(!ms) return 'never'; const m = Math.round((Date.now()-ms)/60000); if(m < 1) return 'just now'; if(m < 60) return m+' min ago'; const h = Math.round(m/60); if(h < 24) return h+' h ago'; return Math.round(h/24)+' days ago';}
+function shuffle(a){for(let i = a.length-1; i > 0; i--){const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]];} return a;}
+let toastT;
+function toast(t){const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2800);}
+async function fetchT(url, opt, ms){const c = new AbortController(); const t = setTimeout(() => c.abort(), ms || 15000); try{return await fetch(url, Object.assign({}, opt, {signal: c.signal}));} finally{clearTimeout(t);}}
+
+/* ---------- data model ---------- */
+function normWord(w){
+  w = w || {};
+  const added = normDate(w.added) || today();
+  return {
+    id: String(w.id || uid()),
+    text: String(w.text ?? w.word ?? '').trim(),
+    pron: String(w.pron ?? w.pronunciation ?? ''),
+    meaning: String(w.meaning ?? ''),
+    example: String(w.example ?? ''),
+    tags: toList(w.tags),
+    added,
+    level: Math.max(0, Math.floor(Number(w.level) || 0)),
+    nextReview: normDate(w.nextReview) || addDays(added, 1),
+    reviews: Number(w.reviews) || 0,
+    misses: Number(w.misses) || 0,
+    used: toList(w.used ?? w.usedDates).map(normDate).filter(Boolean),
+    updated: Number(w.updated) || 0
+  };
+}
+function normState(d){
+  d = d || {};
+  const act = Object.assign({}, (d && !Array.isArray(d) && d.activity) || {});
+  const deleted = Object.assign({}, d.deleted || {}, act._deleted || {});
+  delete act._deleted;
+  const words = (Array.isArray(d) ? d : (d.words || [])).map(normWord).filter(w => w.text && !deleted[w.id]);
+  return {words, activity: act, deleted};
+}
+const isDue = w => w.nextReview <= today();
+const isMastered = w => w.level >= INTERVALS.length;
+function actCount(v){if(typeof v === 'number') return v; if(v && typeof v === 'object') return Object.values(v).reduce((a,x) => a + (typeof x === 'number' ? x : 0), 0); return Number(v) || 0;}
+function bump(kind){const t = today(), v = S.activity[t]; if(v && typeof v === 'object') v[kind] = (v[kind] || 0) + 1; else S.activity[t] = (Number(v) || 0) + 1;}
+function touch(w){w.updated = Date.now();}
+function schedule(w, ok){
+  const t = today(); w.reviews++;
+  if(ok){const i = Math.min(w.level, INTERVALS.length-1); w.nextReview = addDays(t, INTERVALS[i]); w.level = Math.min(w.level + 1, INTERVALS.length);}
+  else {w.misses++; w.level = 0; w.nextReview = addDays(t, 1);}
+  touch(w);
+}
+
+/* ---------- local storage (this device) ---------- */
+function loadLocal(){
+  try{const v = localStorage.getItem(KEY); if(v) S = normState(JSON.parse(v));}catch(e){console.warn('Could not read saved words', e);}
+  try{const c = localStorage.getItem(CKEY); if(c) CFG = Object.assign(CFG, JSON.parse(c));}catch(e){}
+}
+function persistLocal(){
+  try{localStorage.setItem(KEY, JSON.stringify(S)); return true;}
+  catch(e){toast('Could not save on this device: ' + e.message); return false;}
+}
+function saveCfg(){try{localStorage.setItem(CKEY, JSON.stringify(CFG));}catch(e){}}
+function save(){persistLocal(); askPersist(); schedulePush();}
+async function askPersist(){
+  if(CFG.persisted || !(navigator.storage && navigator.storage.persist)) return;
+  try{CFG.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist()); saveCfg();}catch(e){}
+}
+
+/* ---------- merge (used by sync and restore) ---------- */
+function progress(w){return (w.reviews||0) + (w.misses||0) + (w.used||[]).length;}
+function newer(a, b){                          // a = local, b = remote
+  if(a.updated && b.updated) return a.updated >= b.updated ? a : b;
+  const pa = progress(a), pb = progress(b);
+  if(pa !== pb) return pa > pb ? a : b;
+  return a.updated ? a : (b.updated ? b : a);
+}
+function mergeState(L, R){
+  const deleted = Object.assign({}, R.deleted || {});
+  for(const [k,v] of Object.entries(L.deleted || {})) deleted[k] = Math.max(Number(v)||0, Number(deleted[k])||0);
+  const map = new Map();
+  for(const w of R.words) map.set(w.id, w);
+  for(const w of L.words){const r = map.get(w.id); map.set(w.id, r ? newer(w, r) : w);}
+  const words = [...map.values()].filter(w => !(deleted[w.id] && (w.updated||0) <= deleted[w.id])).map(w => normWord(w));
+  const activity = Object.assign({}, R.activity || {});
+  for(const [k,v] of Object.entries(L.activity || {})) if(!(k in activity) || actCount(v) >= actCount(activity[k])) activity[k] = v;
+  const cut = Date.now() - 365*864e5;
+  for(const k in deleted) if(deleted[k] < cut) delete deleted[k];
+  return {words, activity, deleted};
+}
+function sig(st){
+  const rows = st.words.map(w => [w.id,w.text,w.pron,w.meaning,w.example,w.tags.join(','),w.added,w.level,w.nextReview,w.reviews,w.misses,w.used.join(',')])
+    .sort((a,b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  return JSON.stringify([rows, Object.keys(st.activity).sort().map(k => [k, actCount(st.activity[k])]), Object.keys(st.deleted).sort()]);
+}
+
+/* ---------- Google Sheets sync (optional) ---------- */
+async function getRemote(url){
+  const res = await fetchT(url || CFG.sheetUrl, {cache: 'no-store'}, 20000);
+  const d = await res.json();
+  if(!d || !Array.isArray(d.words)) throw new Error('Unexpected response from the Sheet');
+  return Object.assign(normState(d), {version: Number(d.version) || 1, ai: !!d.ai});
+}
+async function push(st){
+  const body = {words: st.words, activity: Object.assign({}, st.activity, {_deleted: st.deleted}), allowEmpty: Object.keys(st.deleted).length > 0};
+  const res = await fetchT(CFG.sheetUrl, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(body)}, 30000);
+  let d = null; try{d = await res.json();}catch(e){}
+  if(d && d.ok === false) throw new Error(d.error || 'The Sheet refused the save');
+}
+function schedulePush(){if(!CFG.sheetUrl) return; clearTimeout(pushTimer); pushTimer = setTimeout(() => sync(), 1500);}
+function setSync(state){
+  syncState = state;
+  const p = $('syncPill');
+  const t = {local:'On this device', ok:'Synced ✓', busy:'Syncing…', offline:'Offline · saved here', err:'Sync issue · saved here'}[state];
+  p.textContent = t; p.className = 'pill ' + (state === 'ok' ? 'ok' : state === 'err' ? 'err' : state === 'busy' ? 'busy' : '');
+}
+function pillClick(){if(CFG.sheetUrl) sync({manual:true}); else go('stats');}
+async function sync(opts){
+  opts = opts || {};
+  clearTimeout(pushTimer);
+  if(!CFG.sheetUrl){setSync('local'); if(opts.manual) toast('Not connected to a Sheet. Words are saved on this device.'); return;}
+  if(syncing){syncAgain = true; return;}
+  if(!navigator.onLine){setSync('offline'); if(opts.manual) toast('Offline. Your words are saved on this device.'); return;}
+  syncing = true; setSync('busy');
+  try{
+    const remote = await getRemote();
+    CFG.scriptVersion = remote.version; CFG.ai = remote.ai;
+    const merged = mergeState(S, remote);
+    const localChanged = sig(merged) !== sig(S);
+    S = merged; persistLocal();
+    if(sig(merged) !== sig(remote)) await push(merged);
+    CFG.lastSync = Date.now(); saveCfg();
+    setSync('ok');
+    if(opts.manual) toast('Synced ✓ ' + S.words.length + ' words');
+    if(localChanged) render();
+    if(curTab === 'stats') renderStats();
+  }catch(e){
+    console.warn('Sync failed', e); setSync('err');
+    if(opts.manual) toast('Could not sync. Your words are safe on this device.');
+  }finally{
+    syncing = false;
+    if(syncAgain){syncAgain = false; schedulePush();}
+  }
+}
+async function connectSheet(){
+  const u = $('sheetUrl').value.trim(), msg = $('sheetMsg');
+  if(!URL_RE.test(u)){msg.innerHTML = '<span class="warn-t">The URL should start with https://script.google.com/ and end with /exec.</span>'; return;}
+  if(!navigator.onLine){msg.textContent = 'You are offline. Try again when connected.'; return;}
+  msg.textContent = 'Testing connection…';
+  try{
+    const r = await getRemote(u);
+    CFG.sheetUrl = u; CFG.scriptVersion = r.version; CFG.ai = r.ai; saveCfg();
+    msg.textContent = 'Connected. Merging ' + r.words.length + ' words from the Sheet with ' + S.words.length + ' on this device…';
+    await sync();
+    renderStats();
+  }catch(e){
+    msg.innerHTML = '<span class="warn-t">Could not reach the Sheet. Check the URL, and that the deployment’s “Who has access” is set to Anyone.</span>';
+  }
+}
+function disconnectSheet(){
+  if(!CFG.sheetUrl) return;
+  if(!confirm('Stop syncing with your Google Sheet? Your words stay on this device and in the Sheet.')) return;
+  CFG.sheetUrl = ''; CFG.scriptVersion = 0; CFG.ai = false; saveCfg();
+  $('sheetUrl').value = ''; setSync('local'); renderStats();
+}
+async function copySheetUrl(){
+  const u = CFG.sheetUrl || $('sheetUrl').value.trim();
+  if(!u){toast('Nothing to copy yet'); return;}
+  try{await navigator.clipboard.writeText(u); toast('URL copied. Paste it into Word Book on your other device.');}
+  catch(e){prompt('Copy this URL:', u);}
+}
+
+/* ---------- look-up (Claude via Apps Script, else free dictionary) ---------- */
+async function aiDefine(t){
+  const res = await fetchT(CFG.sheetUrl, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({action:'define', word:t})}, 30000);
+  const d = await res.json();
+  if(!d || !d.ok) throw new Error((d && d.error) || 'Claude look-up failed');
+  return {pron: d.pron || '', meaning: d.meaning || '', example: d.example || '', src: 'Claude'};
+}
+async function dictDefine(t){
+  const res = await fetchT('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(t.toLowerCase()), {}, 10000);
+  if(!res.ok) return null;
+  const d = await res.json();
+  if(!Array.isArray(d) || !d.length) return null;
+  let pron = d[0].phonetic || ((d[0].phonetics || []).find(p => p.text) || {}).text || '';
+  const defs = []; let example = '';
+  for(const en of d) for(const m of (en.meanings || [])){
+    const df = (m.definitions || [])[0];
+    if(df && df.definition && defs.length < 2) defs.push('(' + m.partOfSpeech + ') ' + df.definition);
+    for(const x of (m.definitions || [])) if(!example && x.example) example = x.example;
+  }
+  if(!defs.length) return null;
+  return {pron, meaning: defs.join(' '), example, src: 'the free dictionary'};
+}
+async function lookup(t){
+  // Claude is only called when the Apps Script reports v2 + a key, so an older script is never sent a "define" request
+  if(CFG.sheetUrl && CFG.ai && CFG.scriptVersion >= 2){
+    try{const r = await aiDefine(t); if(r.meaning) return r;}catch(e){console.warn('Claude look-up failed, using dictionary', e);}
+  }
+  try{return await dictDefine(t);}catch(e){return null;}
+}
+async function doLookup(p){
+  const t = $(p+'Text').value.trim(), msg = $(p+'Msg');
+  if(!t){msg.textContent = 'Type a word or phrase first.'; return;}
+  if(!navigator.onLine){msg.textContent = 'You are offline. Fill it in yourself, or look it up later.'; return;}
+  const seq = ++lookSeq; msg.textContent = 'Looking up “' + t + '”…';
+  const r = await lookup(t);
+  if(seq !== lookSeq) return;
+  if(!r){
+    msg.textContent = /\s/.test(t) && !CFG.ai
+      ? 'Not found. The free dictionary only knows single words; Claude auto-fill (see Stats) handles phrases and idioms.'
+      : 'Not found. You can type the meaning yourself.';
+    return;
+  }
+  if(r.pron) $(p+'Pron').value = r.pron;
+  if(r.meaning) $(p+'Meaning').value = r.meaning;
+  if(r.example) $(p+'Example').value = r.example;
+  msg.textContent = 'Filled in from ' + r.src + '. Edit anything you like.';
+}
+
+/* ---------- speech ---------- */
+function speakText(t){
+  if(!('speechSynthesis' in window)){toast('Audio is not supported in this browser'); return;}
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = 0.9;
+  const vs = speechSynthesis.getVoices();
+  const v = vs.find(v => v.lang === 'en-US' && /Samantha|Ava|Google US|Natural|Aria|Jenny/i.test(v.name)) || vs.find(v => (v.lang||'').startsWith('en-US'));
+  if(v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+function speak(id){const w = S.words.find(x => x.id === id); if(w) speakText(w.text);}
+
+/* ---------- navigation ---------- */
+function go(t){
+  curTab = t;
+  ['today','words','review','stats'].forEach(x => {$('p-'+x).classList.toggle('hidden', x !== t); $('t-'+x).classList.toggle('on', x === t);});
+  render(t); window.scrollTo(0, 0);
+}
+function render(t){
+  t = t || curTab;
+  $('hdrDate').textContent = new Date().toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'});
+  ({today: renderToday, words: renderWords, review: renderReview, stats: renderStats})[t]();
+  updateBadge();
+}
+function updateBadge(){const n = S.words.filter(isDue).length, b = $('dueBadge'); b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hidden', !n);}
+
+/* ---------- Today ---------- */
+function challengePool(){
+  let pool = S.words.filter(w => !w.used.length && !isMastered(w));
+  if(!pool.length) pool = S.words.filter(w => !isMastered(w));
+  if(!pool.length) pool = S.words.slice();
+  return pool.sort((a,b) => a.id < b.id ? -1 : 1);
+}
+function hashStr(s){let h = 7; for(const c of s) h = (h*31 + c.charCodeAt(0)) | 0; return Math.abs(h);}
+function challengeWord(){
+  if(!S.words.length) return null;
+  const c = CFG.challenge;
+  if(c && c.date === today()){const w = S.words.find(x => x.id === c.id); if(w) return w;}
+  const pool = challengePool(), w = pool[hashStr(today()) % pool.length];
+  CFG.challenge = {date: today(), id: w.id}; saveCfg();
+  return w;
+}
+function nextChallenge(){
+  const cur = challengeWord(), pool = challengePool().filter(w => w.id !== (cur && cur.id));
+  if(!pool.length){toast('Add more words for more challenges'); return;}
+  CFG.challenge = {date: today(), id: pool[Math.floor(Math.random()*pool.length)].id}; saveCfg(); renderToday();
+}
+function renderToday(){
+  const w = challengeWord(), box = $('challenge');
+  if(!w){
+    box.innerHTML = '<div class="card hero"><div class="eyebrow">Welcome</div><div class="bigword">Your Word Book</div><p>Add your first word below. Each day you get one word to use in real life, plus a short review of words that are due.</p></div>';
+  }else{
+    const usedToday = w.used.includes(today());
+    box.innerHTML = `<div class="card hero"><div class="eyebrow">Today’s challenge</div>
+      <div class="bigword"><mark>${esc(w.text)}</mark> <button class="spk" onclick="speak(${J(w.id)})" aria-label="Listen">🔊</button></div>
+      ${w.pron ? `<div class="pron">${esc(w.pron)}</div>` : ''}
+      <p>${esc(w.meaning)}</p>${w.example ? `<p class="ex">“${esc(w.example)}”</p>` : ''}
+      <p class="hint">Use it once today: in an email, a meeting, or a chat.</p>
+      <div class="row">${usedToday ? '<span class="done">✓ Used today</span>' : `<button class="btn" onclick="markUsed(${J(w.id)})">I used it today</button>`}
+      <button class="btn ghost" onclick="nextChallenge()">Another word</button></div></div>`;
+  }
+  const due = S.words.filter(isDue).length;
+  $('dueCard').innerHTML = due ? `<div class="card row spread" style="margin-top:12px"><div><b>${due}</b> word${due > 1 ? 's' : ''} due for review</div><button class="btn" onclick="go('review')">Review now</button></div>` : '';
+}
+function markUsed(id){
+  const w = S.words.find(x => x.id === id); if(!w) return;
+  if(!w.used.includes(today())) w.used.push(today());
+  touch(w); bump('used'); save(); renderToday(); toast('Nice work! 🎉');
+}
+function readForm(p){return {text: $(p+'Text').value.trim(), pron: $(p+'Pron').value.trim(), meaning: $(p+'Meaning').value.trim(), example: $(p+'Example').value.trim(), tags: toList($(p+'Tags').value)};}
+function clearForm(){['inText','inPron','inMeaning','inExample','inTags'].forEach(i => $(i).value = ''); $('inMsg').textContent = '';}
+function addWord(){
+  const f = readForm('in');
+  if(!f.text){$('inMsg').textContent = 'Type a word or phrase first.'; $('inText').focus(); return;}
+  if(!f.meaning){$('inMsg').textContent = 'Add a meaning, or tap Look up.'; $('inMeaning').focus(); return;}
+  const dup = S.words.find(w => w.text.toLowerCase() === f.text.toLowerCase());
+  if(dup && !confirm('“' + dup.text + '” is already in your Word Book. Save it again anyway?')) return;
+  const w = normWord(Object.assign(f, {id: uid(), added: today(), level: 0, nextReview: addDays(today(), 1)}));
+  touch(w); S.words.unshift(w); bump('added'); save();
+  clearForm(); renderToday(); updateBadge(); toast('Saved ✓');
+}
+
+/* ---------- Words ---------- */
+function levelDots(w){let s = ''; for(let i = 0; i < INTERVALS.length; i++) s += `<i class="${i < w.level ? 'on' : ''}"></i>`; return `<span class="dots" title="Level ${w.level} of ${INTERVALS.length}">${s}</span>`;}
+function statusText(w){return isDue(w) ? 'Due now' : (isMastered(w) ? 'Mastered · next ' : 'Next review ') + fmtDate(w.nextReview);}
+function itemHTML(w){
+  return `<div class="item" onclick="openEdit(${J(w.id)})">
+    <div class="row spread" style="margin:0"><div><span class="w">${esc(w.text)}</span> <button class="spk" onclick="event.stopPropagation();speak(${J(w.id)})" aria-label="Listen">🔊</button></div>${levelDots(w)}</div>
+    ${w.pron ? `<div class="pron">${esc(w.pron)}</div>` : ''}<div class="m">${esc(w.meaning)}</div>
+    ${w.example ? `<div class="ex">“${esc(w.example)}”</div>` : ''}
+    <div class="meta">${w.tags.map(t => `<span class="chip">#${esc(t)}</span>`).join('')}<span>${statusText(w)}</span>${w.used.length ? `<span>Used ${w.used.length}×</span>` : ''}</div></div>`;
+}
+function renderWords(){
+  const sel = $('fil'), cur = sel.value || 'all';
+  const tags = [...new Set(S.words.flatMap(w => w.tags))].sort((a,b) => a.localeCompare(b));
+  sel.innerHTML = [['all','All words'],['due','Due now'],['learning','Learning'],['mastered','Mastered'],['unused','Not used yet']]
+    .concat(tags.map(t => ['tag:'+t, '#'+t])).map(([v,l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+  sel.value = [...sel.options].some(o => o.value === cur) ? cur : 'all';
+  const q = $('q').value.trim().toLowerCase(), f = sel.value, so = $('sort').value;
+  const ws = S.words.filter(w => {
+    if(f === 'due' && !isDue(w)) return false;
+    if(f === 'learning' && isMastered(w)) return false;
+    if(f === 'mastered' && !isMastered(w)) return false;
+    if(f === 'unused' && w.used.length) return false;
+    if(f.startsWith('tag:') && !w.tags.includes(f.slice(4))) return false;
+    if(q && !(w.text+' '+w.meaning+' '+w.example+' '+w.tags.join(' ')).toLowerCase().includes(q)) return false;
+    return true;
+  });
+  ws.sort(so === 'az' ? (a,b) => a.text.localeCompare(b.text) : so === 'due' ? (a,b) => a.nextReview.localeCompare(b.nextReview) : (a,b) => b.added.localeCompare(a.added) || b.updated - a.updated);
+  $('wordList').innerHTML = `<div class="hint pad">${ws.length} of ${S.words.length} words</div>` + (ws.length ? ws.map(itemHTML).join('') : '<div class="empty">No words here yet.</div>');
+}
+function openEdit(id){
+  const w = S.words.find(x => x.id === id); if(!w) return;
+  editId = id;
+  $('eText').value = w.text; $('ePron').value = w.pron; $('eMeaning').value = w.meaning; $('eExample').value = w.example; $('eTags').value = w.tags.join(', ');
+  $('eMsg').textContent = '';
+  $('eInfo').textContent = `Added ${fmtDate(w.added)} · reviewed ${w.reviews}× · missed ${w.misses}× · ${statusText(w)}`;
+  $('editDlg').showModal();
+}
+function saveEdit(){
+  const w = S.words.find(x => x.id === editId); if(!w) return;
+  const f = readForm('e');
+  if(!f.text){$('eMsg').textContent = 'The word can’t be empty.'; return;}
+  Object.assign(w, f); touch(w); save(); $('editDlg').close(); render(); toast('Updated ✓');
+}
+function deleteWord(){
+  const w = S.words.find(x => x.id === editId); if(!w) return;
+  if(!confirm('Delete “' + w.text + '”? It will also be removed from your other synced devices.')) return;
+  S.words = S.words.filter(x => x.id !== editId); S.deleted[editId] = Date.now();
+  save(); $('editDlg').close(); render(); toast('Deleted');
+}
+
+/* ---------- Review ---------- */
+function startReview(practice){
+  const q = practice ? shuffle(S.words.slice()).slice(0, 10) : shuffle(S.words.filter(isDue));
+  rv = {q: q.map(w => w.id), i: 0, shown: false, practice: !!practice, got: 0, missed: 0};
+  renderReview();
+}
+function renderReview(){
+  const box = $('reviewBox');
+  if(!rv){
+    const due = S.words.filter(isDue).length;
+    if(!S.words.length){box.innerHTML = '<div class="card empty">Add some words first, then come back here to review.</div>'; return;}
+    if(due){box.innerHTML = `<div class="card center"><div class="big">${due}</div><p>word${due > 1 ? 's' : ''} due today</p><button class="btn" onclick="startReview(false)">Start review</button></div>`; return;}
+    const next = S.words.map(w => w.nextReview).sort()[0];
+    box.innerHTML = `<div class="card center"><div class="big">🎉</div><p>All caught up. Next review: ${fmtDate(next)}.</p>
+      <button class="btn ghost" onclick="startReview(true)">Practice 10 random words</button><p class="hint">Practice doesn’t change your review schedule.</p></div>`;
+    return;
+  }
+  if(rv.i >= rv.q.length){
+    box.innerHTML = `<div class="card center"><div class="big">✓</div><p>Done! Got it: ${rv.got} · Missed: ${rv.missed}</p><button class="btn" onclick="rv=null;renderReview();updateBadge()">Finish</button></div>`;
+    return;
+  }
+  const w = S.words.find(x => x.id === rv.q[rv.i]);
+  if(!w){rv.i++; renderReview(); return;}
+  box.innerHTML = `<div class="hint pad">${rv.practice ? 'Practice · ' : ''}${rv.i + 1} of ${rv.q.length}</div>
+    <div class="card flash"><div class="bigword">${esc(w.text)} <button class="spk" onclick="speak(${J(w.id)})" aria-label="Listen">🔊</button></div>
+    ${rv.shown ? `${w.pron ? `<div class="pron">${esc(w.pron)}</div>` : ''}<p>${esc(w.meaning)}</p>${w.example ? `<p class="ex">“${esc(w.example)}”</p>` : ''}` : '<p class="hint">Say what it means, then check.</p>'}</div>
+    ${rv.shown ? `<div class="row two"><button class="btn bad" onclick="grade(false)">Missed it</button><button class="btn good" onclick="grade(true)">Got it</button></div>`
+               : `<button class="btn wide" onclick="showAnswer()">Show answer</button>`}
+    <p class="hint center">Keyboard: Space = show · 1 = missed · 2 = got it</p>`;
+}
+function showAnswer(){if(rv){rv.shown = true; renderReview();}}
+function grade(ok){
+  if(!rv || !rv.shown) return;
+  const w = S.words.find(x => x.id === rv.q[rv.i]);
+  if(w && !rv.practice){schedule(w, ok); bump('reviewed'); save();}
+  ok ? rv.got++ : rv.missed++;
+  rv.i++; rv.shown = false; renderReview(); updateBadge();
+}
+
+/* ---------- Stats & settings ---------- */
+function streak(){let d = today(); if(!actCount(S.activity[d])) d = addDays(d, -1); let n = 0; while(actCount(S.activity[d]) > 0){n++; d = addDays(d, -1);} return n;}
+function renderStats(){
+  const total = S.words.length, mastered = S.words.filter(isMastered).length, due = S.words.filter(isDue).length;
+  $('tiles').innerHTML = [[total,'words'],[mastered,'mastered'],[due,'due today'],[streak(),'day streak 🔥']].map(([n,l]) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`).join('');
+  const days = []; for(let i = 13; i >= 0; i--) days.push(addDays(today(), -i));
+  const vals = days.map(d => actCount(S.activity[d])), max = Math.max(1, ...vals);
+  $('chart').innerHTML = days.map((d,i) => `<div class="c" title="${d}: ${vals[i]}"><div class="bar ${vals[i] ? '' : 'zero'}" style="height:${Math.round(vals[i]/max*100)}%"></div><div class="lbl">${Number(d.slice(8))}</div></div>`).join('');
+
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  $('deviceStatus').innerHTML = `${total} words saved on this device` +
+    (CFG.persisted ? ' · the browser will keep them permanently.' : '.') +
+    `<br>Last backup file: ${ago(CFG.lastBackup)}.` +
+    (ios && !standalone ? '<br><b>iPhone/iPad tip:</b> the Home Screen app keeps its own copy, separate from Safari. Use the installed app every day.' : '') +
+    (!CFG.sheetUrl && (!CFG.lastBackup || Date.now() - CFG.lastBackup > 14*864e5) && total ? '<br><span class="warn-t">Tip: download a backup now and then, since nothing else keeps a copy.</span>' : '');
+
+  const su = $('sheetUrl'); if(document.activeElement !== su) su.value = CFG.sheetUrl;
+  const m = $('sheetMsg');
+  if(!CFG.sheetUrl){m.innerHTML = 'Not connected. Words are saved on this device only.';}
+  else{
+    let h = `<span class="ok-t">Connected</span> · last synced ${ago(CFG.lastSync)}`;
+    if(CFG.scriptVersion && CFG.scriptVersion < 2) h += '<br><span class="warn-t">Your Apps Script is the older version. Update it to v2 for safer syncing between devices and for Claude auto-fill.</span>';
+    else if(CFG.scriptVersion >= 2) h += CFG.ai ? '<br>Claude auto-fill: <span class="ok-t">on ✓</span> (phrases and idioms supported)' : '<br>Claude auto-fill: off. Add <code>ANTHROPIC_KEY</code> in your Apps Script’s Script properties to turn it on.';
+    m.innerHTML = h;
+  }
+
+  const ib = $('installBox'), ua = navigator.userAgent;
+  if(standalone) ib.innerHTML = '<span class="ok-t">✓ Installed.</span> You’re using Word Book as an app.';
+  else if(location.protocol === 'file:') ib.innerHTML = 'You opened this as a file. To install it, open it from its web address (your GitHub Pages link).';
+  else if(deferredInstall) ib.innerHTML = '<button class="btn" onclick="installApp()">Install Word Book</button>';
+  else if(ios) ib.innerHTML = 'In <b>Safari</b>: tap <b>Share</b> (square with arrow) → <b>Add to Home Screen</b> → <b>Add</b>.';
+  else if(/Android/.test(ua)) ib.innerHTML = 'In <b>Chrome</b>: tap <b>⋮</b> → <b>Add to Home screen</b> or <b>Install app</b>.';
+  else if(/Macintosh/.test(ua)) ib.innerHTML = /Chrome|Edg\//.test(ua) ? 'In <b>Chrome/Edge</b>: click the install icon at the right end of the address bar, or look for <b>Install</b> in the ⋮ menu.' : 'In <b>Safari</b>: <b>File → Add to Dock</b>.';
+  else ib.innerHTML = 'Look for <b>Install app</b> or <b>Add to Home screen</b> in your browser’s menu.';
+  $('aboutLine').textContent = 'Word Book ' + APP_VERSION + ' · works offline';
+}
+async function installApp(){if(!deferredInstall) return; deferredInstall.prompt(); try{await deferredInstall.userChoice;}catch(e){} deferredInstall = null; renderStats();}
+
+/* ---------- backup files ---------- */
+async function downloadFile(name, text, type){
+  const blob = new Blob([text], {type});
+  const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  if(mobile && navigator.canShare){
+    const file = new File([blob], name, {type});
+    if(navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file], title:name}); return true;}
+      catch(e){if(e.name === 'AbortError') return false;}
+    }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => {URL.revokeObjectURL(a.href); a.remove();}, 1500);
+  return true;
+}
+async function exportJSON(){
+  const data = {app:'word-book', version:2, exported:new Date().toISOString(), words:S.words, activity:S.activity, deleted:S.deleted};
+  if(await downloadFile('word-book-backup-' + today() + '.json', JSON.stringify(data, null, 1), 'application/json')){CFG.lastBackup = Date.now(); saveCfg(); renderStats();}
+}
+function exportCSV(){
+  const head = ['word','pronunciation','meaning','example','tags','added','level','nextReview','reviews','misses','usedDates'];
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const rows = [head.join(',')].concat(S.words.map(w => [w.text,w.pron,w.meaning,w.example,w.tags.join(', '),w.added,w.level,w.nextReview,w.reviews,w.misses,w.used.join(', ')].map(q).join(',')));
+  downloadFile('word-book-' + today() + '.csv', '﻿' + rows.join('\r\n'), 'text/csv');
+}
+function importFile(input){
+  const f = input.files[0]; input.value = ''; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    let inc;
+    try{inc = normState(JSON.parse(r.result));}catch(e){toast('That file isn’t a Word Book backup (.json).'); return;}
+    if(!inc.words.length){toast('No words found in that file.'); return;}
+    if(!confirm('Merge ' + inc.words.length + ' words from this backup into this device? Nothing here will be deleted.')) return;
+    inc.deleted = {};
+    const before = S.words.length;
+    S = mergeState(S, inc); save(); render();
+    toast('Restored. ' + (S.words.length - before) + ' new words added.');
+  };
+  r.readAsText(f);
+}
+
+/* ---------- start ---------- */
+function init(){
+  loadLocal();
+  $('inText').addEventListener('change', () => {if(!$('inMeaning').value.trim()) doLookup('in');});
+  $('inText').addEventListener('keydown', e => {if(e.key === 'Enter'){e.preventDefault(); doLookup('in');}});
+  document.addEventListener('keydown', e => {
+    if(curTab !== 'review' || !rv || $('editDlg').open || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    if(e.key === ' ' && !rv.shown){e.preventDefault(); showAnswer();}
+    else if(e.key === '1') grade(false);
+    else if(e.key === '2') grade(true);
+  });
+  addEventListener('online', () => sync());
+  addEventListener('offline', () => {if(CFG.sheetUrl) setSync('offline');});
+  document.addEventListener('visibilitychange', () => {
+    if(document.visibilityState === 'visible'){if(!rv) render(); if(CFG.sheetUrl && Date.now() - CFG.lastSync > 30000) sync();}
+    else if(pushTimer){sync();}
+  });
+  addEventListener('beforeinstallprompt', e => {e.preventDefault(); deferredInstall = e; if(curTab === 'stats') renderStats();});
+  addEventListener('appinstalled', () => {deferredInstall = null; toast('Installed ✓');});
+  if('speechSynthesis' in window) speechSynthesis.getVoices();
+  go('today');
+  setSync(CFG.sheetUrl ? (navigator.onLine ? 'busy' : 'offline') : 'local');
+  if(CFG.sheetUrl) sync();
+  if(S.words.length) askPersist();
+  if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')){
+    navigator.serviceWorker.register('sw.js').catch(e => console.warn('Offline support unavailable', e));
+  }
+}
+init();
+</script>
+</body>
+</html>
