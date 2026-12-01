@@ -168,6 +168,7 @@ code{background:var(--chip);border-radius:5px;padding:1px 5px;font-size:13px}
         <button class="btn" onclick="exportJSON()">Download backup</button>
         <button class="btn ghost" onclick="exportCSV()">Export CSV</button>
         <button class="btn ghost" onclick="$('importInput').click()">Restore from backup</button>
+        <button class="btn ghost" onclick="$('pasteBox').value='';$('pasteDlg').showModal()">Paste backup text</button>
         <input type="file" id="importInput" accept=".json,application/json" class="hidden" onchange="importFile(this)">
       </div>
     </div>
@@ -224,6 +225,15 @@ code{background:var(--chip);border-radius:5px;padding:1px 5px;font-size:13px}
     </div>
   </form>
 </dialog>
+<dialog id="pasteDlg">
+  <h2 style="margin-top:0">Paste backup text</h2>
+  <p class="hint">Paste the backup text (it starts with <code>{"words":</code>). Words are added to this device; nothing is deleted.</p>
+  <textarea id="pasteBox" rows="8" spellcheck="false" autocapitalize="off" placeholder='{"words":[ ... ]}'></textarea>
+  <div class="row end">
+    <button type="button" class="btn ghost" onclick="$('pasteDlg').close()">Cancel</button>
+    <button type="button" class="btn" onclick="if(importText($('pasteBox').value))$('pasteDlg').close()">Add these words</button>
+  </div>
+</dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -234,7 +244,7 @@ code{background:var(--chip);border-radius:5px;padding:1px 5px;font-size:13px}
    - Optional sync + backup through your Google Apps Script web app
    - Optional Claude auto-fill through the same Apps Script (v2)
    ============================================================ */
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.0.1';
 const KEY = 'word-book-data-v2', CKEY = 'word-book-settings-v2';
 const INTERVALS = [1, 3, 7, 14, 30, 60];          // days between reviews
 const URL_RE = /^https:\/\/script\.google\.com\/.+\/exec$/;
@@ -706,17 +716,24 @@ function exportCSV(){
 function importFile(input){
   const f = input.files[0]; input.value = ''; if(!f) return;
   const r = new FileReader();
-  r.onload = () => {
-    let inc;
-    try{inc = normState(JSON.parse(r.result));}catch(e){toast('That file isn’t a Word Book backup (.json).'); return;}
-    if(!inc.words.length){toast('No words found in that file.'); return;}
-    if(!confirm('Merge ' + inc.words.length + ' words from this backup into this device? Nothing here will be deleted.')) return;
-    inc.deleted = {};
-    const before = S.words.length;
-    S = mergeState(S, inc); save(); render();
-    toast('Restored. ' + (S.words.length - before) + ' new words added.');
-  };
+  r.onload = () => importText(r.result);
   r.readAsText(f);
+}
+function importText(text){
+  let inc;
+  try{
+    text = String(text || '').trim();
+    const a = text.indexOf('{'), b = text.lastIndexOf('}'), a2 = text.indexOf('[');
+    const json = (a2 >= 0 && (a < 0 || a2 < a)) ? text.slice(a2, text.lastIndexOf(']') + 1) : text.slice(a, b + 1);
+    inc = normState(JSON.parse(json));
+  }catch(e){toast('That isn’t Word Book backup text. It should start with {"words":'); return false;}
+  if(!inc.words.length){toast('No words found in that backup.'); return false;}
+  if(!confirm('Add ' + inc.words.length + ' words from this backup to this device? Nothing here will be deleted.')) return false;
+  inc.deleted = {};
+  const before = S.words.length;
+  S = mergeState(S, inc); save(); render();
+  toast('Restored. ' + (S.words.length - before) + ' new words added.');
+  return true;
 }
 
 /* ---------- start ---------- */

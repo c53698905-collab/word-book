@@ -1,6 +1,6 @@
 // Word Book service worker: lets the app open and work offline.
 // Your words are NOT stored here; they live in the browser's local storage.
-const CACHE = 'word-book-v2.0.0';
+const CACHE = 'word-book-v2.0.1';
 const ASSETS = [
   './',
   './index.html',
