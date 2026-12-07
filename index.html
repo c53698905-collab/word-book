@@ -100,6 +100,29 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .status{font-size:13.5px;margin-top:8px}
 .ok-t{color:var(--good)}.warn-t{color:var(--bad)}
 code{background:var(--chip);border-radius:5px;padding:1px 5px;font-size:13px}
+/* articles */
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;background:var(--chip);border-radius:12px;padding:4px;margin:12px 0}
+.seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;padding:6px 2px;border-radius:9px;cursor:pointer;line-height:1.25;min-width:0}
+.seg button small{display:block;font-size:11px;opacity:.8}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
+.atext p{margin:0 0 12px;line-height:1.65}
+mark.ks{background:linear-gradient(transparent 50%,var(--hl) 50%);color:inherit;cursor:pointer;padding:0}
+.ph{text-decoration:underline;text-decoration-color:var(--pri);text-decoration-thickness:2px;text-underline-offset:3px;cursor:pointer;font-weight:600}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.prog{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;background:var(--pri)}
+.gap{display:inline-block;width:auto;min-width:60px;padding:3px 6px;margin:2px 1px;font-size:16px;border-radius:7px;background:var(--card)}
+.gap.ok{border-color:var(--good);color:var(--good)}.gap.bad{border-color:var(--bad);color:var(--bad)}
+.recite{font-size:19px;line-height:1.7}
+.dw{padding:1px 3px;border-radius:4px;margin:0 1px}.dw.ok{background:rgba(6,118,71,.12);color:var(--good)}.dw.miss{background:rgba(180,35,24,.12);color:var(--bad);text-decoration:underline dotted}
+.fb{background:var(--chip);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14.5px}
+.fb .imp{margin-top:6px;font-style:italic}
+.chat{display:flex;flex-direction:column;gap:8px}
+.bub{max-width:88%;padding:9px 13px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word;font-size:15px}
+.bub.user{align-self:flex-end;background:var(--pri);color:var(--pri-ink);border-bottom-right-radius:5px}
+.bub.assistant{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:5px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;cursor:pointer}
+.mic.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+.steps{display:flex;gap:6px;margin:4px 0 10px}.steps span{flex:1;height:4px;border-radius:9px;background:var(--line)}.steps span.on{background:var(--pri)}
 </style>
 </head>
 <body>
@@ -153,6 +176,26 @@ code{background:var(--chip);border-radius:5px;padding:1px 5px;font-size:13px}
   <!-- REVIEW -->
   <section id="p-review" class="page hidden"><div id="reviewBox"></div></section>
 
+  <!-- READ (articles) -->
+  <section id="p-read" class="page hidden">
+    <div id="readHome">
+      <div class="card">
+        <h2>Learn from an article</h2>
+        <p class="hint" style="margin-top:0">Claude picks key sentences and phrases, then gives you practice: recite, use the words, answer questions, and chat.</p>
+        <label for="aUrl">Paste a link</label>
+        <input id="aUrl" type="url" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <label for="aText">…or paste the article text</label>
+        <textarea id="aText" rows="5" placeholder="Paste the article here (works for any source, including paywalled articles and PDFs)"></textarea>
+        <label for="aTitle">Title <span style="font-weight:400">(optional)</span></label>
+        <input id="aTitle" autocomplete="off">
+        <div class="row end"><button id="aBtn" class="btn" onclick="createArticle()">Create practice</button></div>
+        <div id="aMsg" class="status"></div>
+      </div>
+      <div id="artList"></div>
+    </div>
+    <div id="artView" class="hidden"></div>
+  </section>
+
   <!-- STATS & SETTINGS -->
   <section id="p-stats" class="page hidden">
     <div class="tiles" id="tiles"></div>
@@ -199,6 +242,7 @@ code{background:var(--chip);border-radius:5px;padding:1px 5px;font-size:13px}
   <button id="t-today" onclick="go('today')"><span class="ic">☀️</span>Today</button>
   <button id="t-words" onclick="go('words')"><span class="ic">📚</span>Words</button>
   <button id="t-review" onclick="go('review')"><span class="ic">🔁</span>Review<span id="dueBadge" class="badge hidden"></span></button>
+  <button id="t-read" onclick="go('read')"><span class="ic">📰</span>Read</button>
   <button id="t-stats" onclick="go('stats')"><span class="ic">📊</span>Stats</button>
 </div></nav>
 
@@ -225,6 +269,14 @@ code{background:var(--chip);border-radius:5px;padding:1px 5px;font-size:13px}
     </div>
   </form>
 </dialog>
+<dialog id="phraseDlg">
+  <div id="phraseBody"></div>
+  <div class="row end">
+    <button type="button" class="btn ghost" onclick="$('phraseDlg').close()">Close</button>
+    <button type="button" class="btn ghost" onclick="$('phraseDlg').close();artTab='use';renderArticle()">Practice it</button>
+    <button type="button" class="btn" id="phraseAdd">Add to Word Book</button>
+  </div>
+</dialog>
 <dialog id="pasteDlg">
   <h2 style="margin-top:0">Paste backup text</h2>
   <p class="hint">Paste the backup text (it starts with <code>{"words":</code>). Words are added to this device; nothing is deleted.</p>
@@ -244,14 +296,15 @@ code{background:var(--chip);border-radius:5px;padding:1px 5px;font-size:13px}
    - Optional sync + backup through your Google Apps Script web app
    - Optional Claude auto-fill through the same Apps Script (v2)
    ============================================================ */
-const APP_VERSION = '2.0.1';
+const APP_VERSION = '3.0.0';
 const KEY = 'word-book-data-v2', CKEY = 'word-book-settings-v2';
 const INTERVALS = [1, 3, 7, 14, 30, 60];          // days between reviews
 const URL_RE = /^https:\/\/script\.google\.com\/.+\/exec$/;
 
-let S = {words: [], activity: {}, deleted: {}};
+let S = {words: [], activity: {}, deleted: {}, articles: [], deletedArticles: {}};
 let CFG = {sheetUrl: '', lastSync: 0, lastBackup: 0, scriptVersion: 0, ai: false, persisted: false, challenge: null};
 let curTab = 'today', rv = null, editId = null, deferredInstall = null;
+let curArt = null, artTab = 'read', rc = null, recog = null, showAns = {}, phraseIdx = null, chatBusy = false;
 let syncing = false, syncAgain = false, pushTimer = null, syncState = 'local', lookSeq = 0;
 
 /* ---------- small helpers ---------- */
@@ -295,9 +348,24 @@ function normState(d){
   d = d || {};
   const act = Object.assign({}, (d && !Array.isArray(d) && d.activity) || {});
   const deleted = Object.assign({}, d.deleted || {}, act._deleted || {});
-  delete act._deleted;
+  const deletedArticles = Object.assign({}, d.deletedArticles || {}, act._deletedArticles || {});
+  delete act._deleted; delete act._deletedArticles;
   const words = (Array.isArray(d) ? d : (d.words || [])).map(normWord).filter(w => w.text && !deleted[w.id]);
-  return {words, activity: act, deleted};
+  const articles = (Array.isArray(d.articles) ? d.articles : []).map(normArticle).filter(a => a.text && !deletedArticles[a.id]);
+  return {words, activity: act, deleted, articles, deletedArticles};
+}
+function normArticle(a){
+  a = a || {};
+  const arr = v => Array.isArray(v) ? v : [];
+  return {
+    id: String(a.id || uid()), title: String(a.title || 'Untitled article'), url: String(a.url || ''), text: String(a.text || ''),
+    added: normDate(a.added) || today(), updated: Number(a.updated) || 0, summary: String(a.summary || ''),
+    sentences: arr(a.sentences).map(x => ({text: String(x.text || '').trim(), why: String(x.why || ''), best: Number(x.best) || 0, done: !!x.done})).filter(x => x.text),
+    phrases: arr(a.phrases).map(x => ({text: String(x.text || '').trim(), inText: String(x.inText || x.text || '').trim(), meaning: String(x.meaning || ''), pron: String(x.pron || ''), example: String(x.example || ''),
+      mine: String(x.mine || ''), feedback: String(x.feedback || ''), improved: String(x.improved || ''), ok: !!x.ok})).filter(x => x.text),
+    questions: arr(a.questions).map(x => ({q: String(x.q || x.question || ''), a: String(x.a || x.answer || ''), mine: String(x.mine || ''), feedback: String(x.feedback || ''), ok: !!x.ok})).filter(x => x.q),
+    chat: arr(a.chat).filter(m => m && (m.role === 'user' || m.role === 'assistant') && m.content).map(m => ({role: m.role, content: String(m.content)})).slice(-40)
+  };
 }
 const isDue = w => w.nextReview <= today();
 const isMastered = w => w.level >= INTERVALS.length;
@@ -346,12 +414,22 @@ function mergeState(L, R){
   for(const [k,v] of Object.entries(L.activity || {})) if(!(k in activity) || actCount(v) >= actCount(activity[k])) activity[k] = v;
   const cut = Date.now() - 365*864e5;
   for(const k in deleted) if(deleted[k] < cut) delete deleted[k];
-  return {words, activity, deleted};
+  const deletedArticles = Object.assign({}, R.deletedArticles || {});
+  for(const [k,v] of Object.entries(L.deletedArticles || {})) deletedArticles[k] = Math.max(Number(v)||0, Number(deletedArticles[k])||0);
+  const am = new Map();
+  for(const a of (R.articles || [])) am.set(a.id, a);
+  for(const a of (L.articles || [])){const r = am.get(a.id); am.set(a.id, r ? ((a.updated||0) >= (r.updated||0) ? a : r) : a);}
+  const articles = [...am.values()].filter(a => !(deletedArticles[a.id] && (a.updated||0) <= deletedArticles[a.id])).map(normArticle)
+    .sort((x,y) => y.added.localeCompare(x.added) || y.updated - x.updated);
+  return {words, activity, deleted, articles, deletedArticles};
 }
 function sig(st){
   const rows = st.words.map(w => [w.id,w.text,w.pron,w.meaning,w.example,w.tags.join(','),w.added,w.level,w.nextReview,w.reviews,w.misses,w.used.join(',')])
     .sort((a,b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
   return JSON.stringify([rows, Object.keys(st.activity).sort().map(k => [k, actCount(st.activity[k])]), Object.keys(st.deleted).sort()]);
+}
+function artSig(st){
+  return JSON.stringify([(st.articles || []).map(a => [a.id, a.updated]).sort((x,y) => x[0] < y[0] ? -1 : 1), Object.keys(st.deletedArticles || {}).sort()]);
 }
 
 /* ---------- Google Sheets sync (optional) ---------- */
@@ -361,8 +439,9 @@ async function getRemote(url){
   if(!d || !Array.isArray(d.words)) throw new Error('Unexpected response from the Sheet');
   return Object.assign(normState(d), {version: Number(d.version) || 1, ai: !!d.ai});
 }
-async function push(st){
-  const body = {words: st.words, activity: Object.assign({}, st.activity, {_deleted: st.deleted}), allowEmpty: Object.keys(st.deleted).length > 0};
+async function push(st, withArticles){
+  const body = {words: st.words, activity: Object.assign({}, st.activity, {_deleted: st.deleted, _deletedArticles: st.deletedArticles}), allowEmpty: Object.keys(st.deleted).length > 0};
+  if(withArticles){body.articles = st.articles; body.allowEmptyArticles = Object.keys(st.deletedArticles).length > 0;}
   const res = await fetchT(CFG.sheetUrl, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(body)}, 30000);
   let d = null; try{d = await res.json();}catch(e){}
   if(d && d.ok === false) throw new Error(d.error || 'The Sheet refused the save');
@@ -386,13 +465,14 @@ async function sync(opts){
     const remote = await getRemote();
     CFG.scriptVersion = remote.version; CFG.ai = remote.ai;
     const merged = mergeState(S, remote);
-    const localChanged = sig(merged) !== sig(S);
+    const localChanged = sig(merged) !== sig(S) || artSig(merged) !== artSig(S);
     S = merged; persistLocal();
-    if(sig(merged) !== sig(remote)) await push(merged);
+    const artsDiffer = remote.version >= 3 && artSig(merged) !== artSig(remote);
+    if(sig(merged) !== sig(remote) || artsDiffer) await push(merged, artsDiffer);
     CFG.lastSync = Date.now(); saveCfg();
     setSync('ok');
     if(opts.manual) toast('Synced ✓ ' + S.words.length + ' words');
-    if(localChanged) render();
+    if(localChanged && !(curTab === 'read' && curArt)) render();
     if(curTab === 'stats') renderStats();
   }catch(e){
     console.warn('Sync failed', e); setSync('err');
@@ -492,14 +572,15 @@ function speak(id){const w = S.words.find(x => x.id === id); if(w) speakText(w.t
 
 /* ---------- navigation ---------- */
 function go(t){
+  if(t !== 'read') stopListening();
   curTab = t;
-  ['today','words','review','stats'].forEach(x => {$('p-'+x).classList.toggle('hidden', x !== t); $('t-'+x).classList.toggle('on', x === t);});
+  ['today','words','review','read','stats'].forEach(x => {$('p-'+x).classList.toggle('hidden', x !== t); $('t-'+x).classList.toggle('on', x === t);});
   render(t); window.scrollTo(0, 0);
 }
 function render(t){
   t = t || curTab;
   $('hdrDate').textContent = new Date().toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'});
-  ({today: renderToday, words: renderWords, review: renderReview, stats: renderStats})[t]();
+  ({today: renderToday, words: renderWords, review: renderReview, read: renderRead, stats: renderStats})[t]();
   updateBadge();
 }
 function updateBadge(){const n = S.words.filter(isDue).length, b = $('dueBadge'); b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hidden', !n);}
@@ -540,7 +621,9 @@ function renderToday(){
       <button class="btn ghost" onclick="nextChallenge()">Another word</button></div></div>`;
   }
   const due = S.words.filter(isDue).length;
-  $('dueCard').innerHTML = due ? `<div class="card row spread" style="margin-top:12px"><div><b>${due}</b> word${due > 1 ? 's' : ''} due for review</div><button class="btn" onclick="go('review')">Review now</button></div>` : '';
+  const open = S.articles.find(a => artLeft(a) > 0);
+  const artCard = open ? `<div class="card row spread" style="margin-top:12px"><div>📰 <b>${esc(open.title)}</b><div class="hint">${artLeft(open)} practice tasks left</div></div><button class="btn ghost" onclick="openArticle(${J(open.id)})">Continue</button></div>` : '';
+  $('dueCard').innerHTML = artCard + (due ? `<div class="card row spread" style="margin-top:12px"><div><b>${due}</b> word${due > 1 ? 's' : ''} due for review</div><button class="btn" onclick="go('review')">Review now</button></div>` : '');
 }
 function markUsed(id){
   const w = S.words.find(x => x.id === id); if(!w) return;
@@ -649,6 +732,358 @@ function grade(ok){
   rv.i++; rv.shown = false; renderReview(); updateBadge();
 }
 
+/* ---------- Articles: Claude helper ---------- */
+async function ai(action, payload, ms){
+  if(!CFG.sheetUrl) throw new Error('Connect your Google Sheet first (Stats tab).');
+  if(!navigator.onLine) throw new Error('You are offline. Claude needs the internet.');
+  if(CFG.scriptVersion < 3) throw new Error('Update your Google script to version 3 first, then tap Sync now in Stats.');
+  if(!CFG.ai) throw new Error('Claude isn’t connected yet. Add your key in Script properties, then tap Sync now in Stats.');
+  const res = await fetchT(CFG.sheetUrl, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({action}, payload))}, ms || 60000);
+  let d = null; try{d = await res.json();}catch(e){}
+  if(!d || !d.ok) throw new Error((d && d.error) || 'Claude didn’t answer. Please try again.');
+  return d;
+}
+function getArt(){return S.articles.find(a => a.id === curArt);}
+function touchArt(a){a.updated = Date.now();}
+function artProg(a){return {s: a.sentences.filter(x => x.done).length, sn: a.sentences.length, p: a.phrases.filter(x => x.ok).length, pn: a.phrases.length, q: a.questions.filter(x => x.ok).length, qn: a.questions.length};}
+function artLeft(a){const p = artProg(a); return (p.sn - p.s) + (p.pn - p.p) + (p.qn - p.q);}
+function hostOf(u){try{return new URL(u).hostname.replace(/^www\./,'');}catch(e){return '';}}
+function inBook(t){t = t.trim().toLowerCase(); return S.words.some(w => w.text.trim().toLowerCase() === t);}
+
+/* ---------- Articles: list & create ---------- */
+function renderRead(){
+  if(curArt && getArt()) return renderArticle();
+  curArt = null; stopListening();
+  $('readHome').classList.remove('hidden'); $('artView').classList.add('hidden');
+  const list = S.articles;
+  $('artList').innerHTML = list.length ? list.map(a => {
+    const p = artProg(a), done = p.s + p.p + p.q, all = p.sn + p.pn + p.qn;
+    return `<div class="item" onclick="openArticle(${J(a.id)})"><div class="w">${esc(a.title)}</div>
+      <div class="meta"><span>${fmtDate(a.added)}</span>${a.url ? `<span>${esc(hostOf(a.url))}</span>` : ''}<span>Recite ${p.s}/${p.sn}</span><span>Use ${p.p}/${p.pn}</span><span>Questions ${p.q}/${p.qn}</span></div>
+      <div class="prog"><i style="width:${all ? Math.round(done/all*100) : 0}%"></i></div></div>`;
+  }).join('') : '<div class="empty">No articles yet. Paste one above to start.</div>';
+}
+async function createArticle(){
+  const msg = $('aMsg'), btn = $('aBtn');
+  let title = $('aTitle').value.trim(), url = $('aUrl').value.trim(), text = $('aText').value.trim();
+  if(!text && !url){msg.innerHTML = '<span class="warn-t">Paste a link or the article text first.</span>'; return;}
+  btn.disabled = true;
+  try{
+    if(!text){
+      if(!/^https?:\/\//i.test(url)) throw new Error('The link should start with http:// or https://');
+      msg.textContent = 'Reading the page…';
+      const r = await ai('fetchArticle', {url}, 60000);
+      text = r.text; title = title || r.title;
+    }
+    if(text.length < 200) throw new Error('That text is too short. Paste at least a few paragraphs.');
+    msg.textContent = 'Claude is reading the article and preparing your practice. This takes about 20 to 60 seconds…';
+    const r = await ai('analyze', {title, text: text.slice(0, 30000)}, 150000);
+    const a = normArticle({id: uid(), title: title || r.title || 'Untitled article', url, text, added: today(),
+      summary: r.summary, sentences: r.sentences, phrases: r.phrases, questions: r.questions});
+    if(!a.sentences.length && !a.phrases.length) throw new Error('Claude couldn’t make practice from this text. Try a different article.');
+    touchArt(a); S.articles.unshift(a); bump('practice'); save();
+    ['aTitle','aUrl','aText'].forEach(i => $(i).value = ''); msg.textContent = '';
+    openArticle(a.id);
+    toast('Practice ready ✓');
+  }catch(e){
+    msg.innerHTML = '<span class="warn-t">' + esc(e.message) + '</span>' + (url && !text ? '<br>Tip: copy the article text and paste it in the box instead.' : '');
+  }finally{btn.disabled = false;}
+}
+function openArticle(id){
+  curArt = id; artTab = 'read'; rc = null; showAns = {};
+  if(curTab !== 'read'){curTab = 'read'; ['today','words','review','read','stats'].forEach(x => {$('p-'+x).classList.toggle('hidden', x !== 'read'); $('t-'+x).classList.toggle('on', x === 'read');});}
+  renderArticle(); window.scrollTo(0, 0);
+}
+function closeArticle(){curArt = null; rc = null; stopListening(); renderRead(); window.scrollTo(0, 0);}
+function deleteArticle(){
+  const a = getArt(); if(!a) return;
+  if(!confirm('Delete the article “' + a.title + '” and its practice? Words you added to your Word Book stay.')) return;
+  S.articles = S.articles.filter(x => x.id !== a.id); S.deletedArticles[a.id] = Date.now();
+  save(); closeArticle(); toast('Article deleted');
+}
+function setArtTab(t){artTab = t; rc = null; stopListening(); renderArticle();}
+function renderArticle(){
+  const a = getArt(); if(!a){closeArticle(); return;}
+  $('readHome').classList.add('hidden'); $('artView').classList.remove('hidden');
+  const p = artProg(a);
+  const tabs = artTabLabels(a);
+  $('artView').innerHTML = `<div class="row spread" style="margin-top:12px"><button class="btn ghost" onclick="closeArticle()">← Articles</button><button class="btn danger" onclick="deleteArticle()">Delete</button></div>
+    <div class="card" style="margin-bottom:0"><h2 style="font-size:20px">${esc(a.title)}</h2>
+    <div class="hint">${fmtDate(a.added)}${a.url ? ` · <a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(hostOf(a.url))}</a>` : ''}</div>
+    ${a.summary ? `<p>${esc(a.summary)}</p>` : ''}</div>
+    <div class="seg">${tabs.map(([k,l]) => `<button class="${artTab === k ? 'on' : ''}" onclick="setArtTab('${k}')">${l}</button>`).join('')}</div>
+    <div id="artBody"></div>`;
+  ({read: renderArtRead, recite: renderRecite, use: renderUse, questions: renderQuestions, chat: renderChat})[artTab](a);
+}
+
+/* ---------- Articles: Read ---------- */
+function highlight(para, a){
+  const n = para.length, sent = new Array(n).fill(-1), ph = new Array(n).fill(-1), low = para.toLowerCase();
+  a.sentences.forEach((s, i) => {
+    let t = s.text, k = para.indexOf(t);
+    if(k < 0){t = s.text.slice(0, 50); k = para.indexOf(t); t = s.text;}
+    if(k >= 0) for(let j = k; j < Math.min(n, k + t.length); j++) sent[j] = i;
+  });
+  a.phrases.forEach((p, i) => {
+    const t = (p.inText || p.text).toLowerCase(); if(t.length < 2) return;
+    let k = 0;
+    while((k = low.indexOf(t, k)) >= 0){
+      const okB = k === 0 || !/[a-z0-9]/.test(low[k-1]), okA = k + t.length >= n || !/[a-z0-9]/.test(low[k + t.length]);
+      if(okB && okA) for(let j = k; j < k + t.length; j++) if(ph[j] < 0) ph[j] = i;
+      k += t.length;
+    }
+  });
+  let out = '', i = 0;
+  while(i < n){
+    let j = i; while(j < n && sent[j] === sent[i] && ph[j] === ph[i]) j++;
+    let h = esc(para.slice(i, j));
+    if(ph[i] >= 0) h = `<span class="ph" onclick="event.stopPropagation();phraseInfo(${ph[i]})">${h}</span>`;
+    if(sent[i] >= 0) h = `<mark class="ks" title="Tap to listen" onclick="speakText(${J(a.sentences[sent[i]].text)})">${h}</mark>`;
+    out += h; i = j;
+  }
+  return out;
+}
+function renderArtRead(a){
+  const paras = a.text.split(/\n+/).map(x => x.trim()).filter(Boolean);
+  $('artBody').innerHTML = `<div class="card"><div class="legend"><span><mark class="ks">Key sentence</mark> tap to listen</span><span><span class="ph">key phrase</span> tap for meaning</span></div>
+    <div class="atext" style="margin-top:12px">${paras.map(x => `<p>${highlight(x, a)}</p>`).join('')}</div></div>
+    <div class="card"><h2>Key phrases</h2>${a.phrases.map((p, i) => `<div class="row spread" style="margin-top:6px"><span><span class="ph" onclick="phraseInfo(${i})">${esc(p.text)}</span> <span class="hint">${esc(p.meaning)}</span></span></div>`).join('')}
+    <div class="row"><button class="btn ghost" onclick="addAllPhrases()">Add all to Word Book</button></div></div>`;
+}
+function phraseInfo(i){
+  const a = getArt(), p = a && a.phrases[i]; if(!p) return;
+  phraseIdx = i;
+  $('phraseBody').innerHTML = `<div class="bigword">${esc(p.text)} <button class="spk" onclick="speakText(${J(p.text)})" aria-label="Listen">🔊</button></div>
+    ${p.pron ? `<div class="pron">${esc(p.pron)}</div>` : ''}<p>${esc(p.meaning)}</p>${p.example ? `<p class="ex">“${esc(p.example)}”</p>` : ''}`;
+  const b = $('phraseAdd'); const has = inBook(p.text);
+  b.textContent = has ? 'In Word Book ✓' : 'Add to Word Book'; b.disabled = has;
+  b.onclick = () => {addPhraseToBook(i); $('phraseDlg').close();};
+  $('phraseDlg').showModal();
+}
+function addPhraseToBook(i, quiet){
+  const a = getArt(), p = a && a.phrases[i]; if(!p) return false;
+  if(inBook(p.text)){if(!quiet) toast('Already in your Word Book'); return false;}
+  const w = normWord({id: uid(), text: p.text, pron: p.pron, meaning: p.meaning, example: p.example, tags: ['article'], added: today(), level: 0, nextReview: addDays(today(), 1)});
+  touch(w); S.words.unshift(w); bump('added'); save(); updateBadge();
+  if(!quiet){toast('Added to Word Book ✓'); if(artTab === 'use') renderArticle();}
+  return true;
+}
+function addAllPhrases(){
+  const a = getArt(); if(!a) return;
+  let n = 0; a.phrases.forEach((p, i) => {if(addPhraseToBook(i, true)) n++;});
+  toast(n ? n + ' phrases added to your Word Book ✓' : 'They’re all in your Word Book already');
+}
+
+/* ---------- Speech recognition (microphone) ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function stopListening(){if(recog){try{recog.abort();}catch(e){} recog = null;}}
+function listen(onText, onEnd){
+  if(!SR){toast('This browser can’t listen. Type your answer instead.'); return false;}
+  stopListening();
+  const r = new SR(); r.lang = 'en-US'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  let fin = '';
+  r.onresult = e => {let interim = ''; for(let i = e.resultIndex; i < e.results.length; i++){const t = e.results[i][0].transcript; if(e.results[i].isFinal) fin += t + ' '; else interim += t;} onText((fin + interim).trim());};
+  r.onerror = e => {if(e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Microphone blocked. Allow it in your browser or phone settings, or type instead.'); else if(e.error !== 'aborted' && e.error !== 'no-speech') toast('Microphone problem: ' + e.error);};
+  r.onend = () => {if(recog === r) recog = null; onEnd(fin.trim());};
+  try{r.start(); recog = r; return true;}catch(e){toast('Could not start the microphone.'); return false;}
+}
+function dictate(id, btn){
+  if(recog){stopListening(); return;}
+  const el = $(id), base = el.value ? el.value.replace(/\s*$/, ' ') : '';
+  btn.classList.add('on'); btn.textContent = '■ Stop';
+  const ok = listen(t => {el.value = base + t; el.dispatchEvent(new Event('input'));}, () => {btn.classList.remove('on'); btn.textContent = '🎤';});
+  if(!ok){btn.classList.remove('on'); btn.textContent = '🎤';}
+}
+
+/* ---------- Articles: Recite ---------- */
+const STOP = new Set('the a an and or but of to in on at for with from by as is are was were be been being it its this that these those he she they we you i his her their our your my me him them us not no so than then there here have has had do does did will would can could should may might must just also very about into over after before more most such which who whom what when where why how all any each other some only own same too out up down off'.split(' '));
+function normWords(s){return String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).map(w => w.replace(/^'+|'+$/g, '')).filter(Boolean);}
+function compareSpeech(target, said){
+  const T = normWords(target), D = normWords(said), m = T.length, n = D.length;
+  const L = Array.from({length: m + 1}, () => new Array(n + 1).fill(0));
+  for(let i = m - 1; i >= 0; i--) for(let j = n - 1; j >= 0; j--) L[i][j] = T[i] === D[j] ? L[i+1][j+1] + 1 : Math.max(L[i+1][j], L[i][j+1]);
+  const hit = new Array(m).fill(false); let i = 0, j = 0;
+  while(i < m && j < n){if(T[i] === D[j]){hit[i] = true; i++; j++;} else if(L[i+1][j] >= L[i][j+1]) i++; else j++;}
+  const score = m ? hit.filter(Boolean).length / m : 0;
+  return {score, html: T.map((w, k) => `<span class="dw ${hit[k] ? 'ok' : 'miss'}">${esc(w)}</span>`).join(' ')};
+}
+function makeGaps(s, a){
+  const toks = s.match(/\S+/g) || [];
+  const phraseWords = new Set(a.phrases.flatMap(p => normWords(p.inText || p.text)));
+  const cands = toks.map((t, k) => ({k, core: t.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '')}))
+    .filter(c => c.core.length >= 3 && !STOP.has(c.core.toLowerCase()) && /[a-z]/i.test(c.core));
+  cands.sort((x, y) => (phraseWords.has(y.core.toLowerCase()) - phraseWords.has(x.core.toLowerCase())) || (y.core.length - x.core.length));
+  const max = Math.max(1, Math.min(6, Math.round(toks.length * 0.3)));
+  const pick = new Set(cands.slice(0, max).map(c => c.k));
+  return toks.map((t, k) => {
+    if(!pick.has(k)) return {t};
+    const core = t.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, ''), st = t.indexOf(core);
+    return {pre: t.slice(0, st), core, post: t.slice(st + core.length)};
+  });
+}
+function renderRecite(a){
+  if(!a.sentences.length){$('artBody').innerHTML = '<div class="card empty">No key sentences for this article.</div>'; return;}
+  if(!rc){
+    $('artBody').innerHTML = `<div class="card"><h2>Key sentences</h2><p class="hint" style="margin-top:0">For each one: listen, fill the gaps, then say it from memory.</p>
+      ${a.sentences.map((s, i) => `<div class="item" onclick="startRecite(${i})"><div class="row spread" style="margin:0"><b>Sentence ${i+1}</b><span class="${s.done ? 'ok-t' : 'hint'}">${s.done ? '✓ Recited' + (s.best ? ' · ' + Math.round(s.best*100) + '%' : '') : 'Practice →'}</span></div>
+      <div class="m">${esc(s.text)}</div>${s.why ? `<div class="hint">${esc(s.why)}</div>` : ''}</div>`).join('')}</div>`;
+    return;
+  }
+  const s = a.sentences[rc.i]; if(!s){rc = null; return renderRecite(a);}
+  const steps = `<div class="steps">${[0,1,2].map(k => `<span class="${k <= rc.stage ? 'on' : ''}"></span>`).join('')}</div>`;
+  const listenBtns = `<button class="btn ghost" onclick="speakText(${J(s.text)})">🔊 Listen</button><button class="btn ghost" onclick="speakSlow(${J(s.text)})">🐢 Slowly</button>`;
+  let body = '';
+  if(rc.stage === 0){
+    body = `<div class="eyebrow">Step 1 of 3 · Listen and read</div><p class="recite">${esc(s.text)}</p>${s.why ? `<p class="hint">${esc(s.why)}</p>` : ''}
+      <div class="row">${listenBtns}</div><div class="row end"><button class="btn" onclick="rcStage(1)">Next: fill the gaps →</button></div>`;
+  }else if(rc.stage === 1){
+    if(!rc.gaps) rc.gaps = makeGaps(s.text, a);
+    let g = 0;
+    const html = rc.gaps.map(x => x.core === undefined ? esc(x.t) : `${esc(x.pre)}<input class="gap" id="gap${g}" data-g="${g++}" style="width:${Math.max(4, x.core.length + 1)}ch" autocomplete="off" autocapitalize="off" spellcheck="false">${esc(x.post)}`).join(' ');
+    body = `<div class="eyebrow">Step 2 of 3 · Fill the gaps</div><p class="recite">${html}</p>
+      <div class="row">${listenBtns}</div>
+      <div class="row spread"><button class="btn ghost" onclick="showGaps()">Show answers</button><span class="row" style="margin:0"><button class="btn ghost" onclick="checkGaps()">Check</button><button class="btn" onclick="rcStage(2)">Next: say it →</button></span></div>
+      <div id="gapMsg" class="status"></div>`;
+  }else{
+    const hint = (s.text.match(/\S+/g) || []).slice(0, 2).join(' ') + ' …';
+    body = `<div class="eyebrow">Step 3 of 3 · Say it from memory</div>
+      <p class="recite" id="rcHidden">${rc.peek ? esc(s.text) : `<span class="hint">Starts with:</span> ${esc(hint)}`}</p>
+      <div class="row"><button class="btn mic" id="rcMic" onclick="reciteMic()">${SR ? '🎤 Start speaking' : '🎤 Not available here'}</button>
+      <button class="btn ghost" onclick="rc.peek=!rc.peek;renderArticle()">${rc.peek ? 'Hide' : 'Peek'}</button>${listenBtns}</div>
+      <div id="rcHeard" class="hint" style="margin-top:8px">${rc.heard ? 'You said: “' + esc(rc.heard) + '”' : (SR ? 'Tap Start speaking, then say the whole sentence.' : 'Type the sentence below instead.')}</div>
+      <label for="rcType">Or type it from memory</label><textarea id="rcType" rows="2" autocapitalize="sentences" oninput="rc.typed=this.value">${esc(rc.typed || '')}</textarea>
+      <div class="row end"><button class="btn ghost" onclick="rc.typed=$('rcType').value;gradeRecite(rc.typed)">Check typing</button></div>
+      <div id="rcResult">${rc.result || ''}</div>`;
+  }
+  $('artBody').innerHTML = `<div class="row" style="margin-top:0"><button class="btn ghost" onclick="rc=null;stopListening();renderArticle()">← All sentences</button></div>
+    <div class="card"><div class="hint">Sentence ${rc.i + 1} of ${a.sentences.length}</div>${steps}${body}</div>`;
+}
+function speakSlow(t){if(!('speechSynthesis' in window)) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = 0.65; speechSynthesis.speak(u);}
+function startRecite(i){rc = {i, stage: 0}; renderArticle(); window.scrollTo(0, 0);}
+function rcStage(k){stopListening(); rc.stage = k; rc.result = ''; renderArticle();}
+function checkGaps(){
+  let g = 0, right = 0, total = 0;
+  rc.gaps.forEach(x => {if(x.core === undefined) return; const el = $('gap' + g++); total++;
+    const ok = normWords(el.value).join(' ') === normWords(x.core).join(' '); el.classList.toggle('ok', ok); el.classList.toggle('bad', !ok); if(ok) right++;});
+  $('gapMsg').innerHTML = right === total ? '<span class="ok-t">All correct ✓ Now try saying it.</span>' : `${right} of ${total} correct. Fix the red ones, or tap Show answers.`;
+}
+function showGaps(){let g = 0; rc.gaps.forEach(x => {if(x.core === undefined) return; const el = $('gap' + g++); el.value = x.core; el.classList.add('ok'); el.classList.remove('bad');});}
+function reciteMic(){
+  const b = $('rcMic');
+  if(recog){stopListening(); return;}
+  b.classList.add('on'); b.textContent = '■ Listening… tap to stop';
+  const ok = listen(t => {rc.heard = t; $('rcHeard').textContent = 'You said: “' + t + '”';}, fin => {
+    const btn = $('rcMic'); if(btn){btn.classList.remove('on'); btn.textContent = '🎤 Try again';}
+    if(fin || rc.heard) gradeRecite(fin || rc.heard);
+  });
+  if(!ok){b.classList.remove('on'); b.textContent = '🎤 Not available here';}
+}
+function gradeRecite(said){
+  const a = getArt(), s = a && a.sentences[rc.i]; if(!s || !said.trim()) return;
+  const r = compareSpeech(s.text, said), pct = Math.round(r.score * 100), pass = r.score >= 0.85;
+  if(pass || r.score > s.best){s.best = Math.max(s.best, r.score); if(pass) s.done = true; touchArt(a); bump('practice'); save();}
+  const next = rc.i + 1 < a.sentences.length ? `<button class="btn" onclick="startRecite(${rc.i + 1})">Next sentence →</button>` : `<button class="btn" onclick="rc=null;renderArticle()">Done ✓</button>`;
+  rc.result = `<div class="fb"><b class="${pass ? 'ok-t' : 'warn-t'}">${pass ? 'Great! ' : 'Almost. '}${pct}% matched</b>
+    <div style="margin-top:6px">${r.html}</div><div class="hint" style="margin-top:6px">Green = you said it · red = missed or different</div></div>
+    <div class="row end">${pass ? next : '<button class="btn ghost" onclick="rc.peek=true;renderArticle()">Peek and try again</button>'}</div>`;
+  $('rcResult').innerHTML = rc.result;
+}
+
+/* ---------- Articles: Use it ---------- */
+function renderUse(a){
+  $('artBody').innerHTML = a.phrases.map((p, i) => `<div class="card">
+    <div class="row spread" style="margin:0"><div><span class="w" style="font-weight:700;font-size:17px">${esc(p.text)}</span> <button class="spk" onclick="speakText(${J(p.text)})" aria-label="Listen">🔊</button></div>${p.ok ? '<span class="ok-t">✓ Done</span>' : ''}</div>
+    ${p.pron ? `<div class="pron">${esc(p.pron)}</div>` : ''}<div>${esc(p.meaning)}</div>${p.example ? `<div class="ex" style="margin-top:4px">“${esc(p.example)}”</div>` : ''}
+    <label for="use${i}">Your own sentence</label>
+    <div class="row nowrap" style="margin-top:0"><textarea id="use${i}" rows="2" placeholder="Write a sentence about your life or work using “${esc(p.text)}”" oninput="setMine('phrases',${i},this.value)">${esc(p.mine)}</textarea>
+    <button class="btn ghost" onclick="dictate('use${i}',this)" aria-label="Speak">🎤</button></div>
+    <div class="row"><button class="btn" id="useBtn${i}" onclick="phraseFeedback(${i})">Get feedback</button>
+    ${inBook(p.text) ? '<span class="hint">In Word Book ✓</span>' : `<button class="btn ghost" onclick="addPhraseToBook(${i})">+ Word Book</button>`}</div>
+    <div id="useFb${i}">${fbHTML(p.feedback, p.improved, p.ok)}</div></div>`).join('') || '<div class="card empty">No key phrases for this article.</div>';
+}
+function fbHTML(feedback, improved, ok){
+  if(!feedback) return '';
+  return `<div class="fb"><b class="${ok ? 'ok-t' : 'warn-t'}">${ok ? '✓ Good use' : 'Let’s improve it'}</b><div>${esc(feedback)}</div>${improved ? `<div class="imp">Try: “${esc(improved)}” <button class="spk" onclick="speakText(${J(improved)})">🔊</button></div>` : ''}</div>`;
+}
+let mineTimer;
+function setMine(kind, i, v){const a = getArt(); if(!a) return; a[kind][i].mine = v; clearTimeout(mineTimer); mineTimer = setTimeout(() => {touchArt(a); save();}, 800);}
+async function phraseFeedback(i){
+  const a = getArt(), p = a && a.phrases[i]; if(!p) return;
+  if(!p.mine.trim()){toast('Write a sentence first'); return;}
+  const b = $('useBtn' + i); b.disabled = true; b.textContent = 'Checking…';
+  try{
+    const r = await ai('feedback', {phrase: p.text, meaning: p.meaning, sentence: p.mine}, 60000);
+    p.ok = !!r.correct || p.ok; p.feedback = r.feedback || ''; p.improved = r.improved || '';
+    touchArt(a); bump('practice'); save();
+    $('useFb' + i).innerHTML = fbHTML(p.feedback, p.improved, !!r.correct);
+    const seg = document.querySelector('.seg'); if(seg) renderArticleTabsOnly(a);
+  }catch(e){toast(e.message);}
+  finally{const bb = $('useBtn' + i); if(bb){bb.disabled = false; bb.textContent = 'Get feedback';}}
+}
+function artTabLabels(a){
+  const p = artProg(a);
+  return [['read','Read<small>📖</small>'],['recite',`Recite<small>${p.s}/${p.sn}</small>`],['use',`Use it<small>${p.p}/${p.pn}</small>`],['questions',`Q&amp;A<small>${p.q}/${p.qn}</small>`],['chat','Chat<small>💬</small>']];
+}
+function renderArticleTabsOnly(a){
+  const labels = artTabLabels(a);
+  document.querySelectorAll('.seg button').forEach((b, k) => {if(labels[k]) b.innerHTML = labels[k][1];});
+}
+
+/* ---------- Articles: Questions ---------- */
+function renderQuestions(a){
+  $('artBody').innerHTML = a.questions.map((q, i) => `<div class="card">
+    <div class="row spread" style="margin:0"><b>Question ${i+1}</b>${q.ok ? '<span class="ok-t">✓ Correct</span>' : ''}</div>
+    <p>${esc(q.q)}</p>
+    <div class="row nowrap" style="margin-top:0"><textarea id="qa${i}" rows="2" placeholder="Your answer, in your own words" oninput="setMine('questions',${i},this.value)">${esc(q.mine)}</textarea>
+    <button class="btn ghost" onclick="dictate('qa${i}',this)" aria-label="Speak">🎤</button></div>
+    <div class="row"><button class="btn" id="qBtn${i}" onclick="checkAnswer(${i})">Check my answer</button><button class="btn ghost" onclick="showAns[${i}]=!showAns[${i}];renderArticle()">${showAns[i] ? 'Hide answer' : 'Show answer'}</button></div>
+    ${showAns[i] ? `<div class="fb"><b>Model answer</b><div>${esc(q.a)}</div></div>` : ''}
+    <div id="qFb${i}">${q.feedback ? `<div class="fb"><b class="${q.ok ? 'ok-t' : 'warn-t'}">${q.ok ? '✓ Correct' : 'Not quite'}</b><div>${esc(q.feedback)}</div></div>` : ''}</div></div>`).join('') || '<div class="card empty">No questions for this article.</div>';
+}
+async function checkAnswer(i){
+  const a = getArt(), q = a && a.questions[i]; if(!q) return;
+  if(!q.mine.trim()){toast('Write or say your answer first'); return;}
+  const b = $('qBtn' + i); b.disabled = true; b.textContent = 'Checking…';
+  try{
+    const r = await ai('check', {title: a.title, question: q.q, answer: q.a, mine: q.mine}, 60000);
+    q.ok = !!r.correct || q.ok; q.feedback = r.feedback || '';
+    touchArt(a); bump('practice'); save();
+    $('qFb' + i).innerHTML = `<div class="fb"><b class="${r.correct ? 'ok-t' : 'warn-t'}">${r.correct ? '✓ Correct' : 'Not quite'}</b><div>${esc(q.feedback)}</div></div>`;
+    renderArticleTabsOnly(a);
+  }catch(e){toast(e.message);}
+  finally{const bb = $('qBtn' + i); if(bb){bb.disabled = false; bb.textContent = 'Check my answer';}}
+}
+
+/* ---------- Articles: Chat ---------- */
+function fmtChat(t){return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');}
+function renderChat(a){
+  const msgs = a.chat.map(m => `<div class="bub ${m.role}">${fmtChat(m.content)}</div>`).join('');
+  const starters = ['Explain this article in simple words', 'Quiz me to check I understood', 'Explain the hardest sentence', 'How can I use these phrases at work?'];
+  $('artBody').innerHTML = `<div class="card"><div class="chat" id="chatBox">${msgs || '<p class="hint">Ask Claude anything about this article, or pick a starter below. Claude will also gently correct your English.</p>'}
+    ${chatBusy ? '<div class="bub assistant hint">Claude is typing…</div>' : ''}</div>
+    ${a.chat.length ? '' : `<div class="chips" style="margin-top:10px">${starters.map(s => `<button onclick="sendChat(${J(s)})">${esc(s)}</button>`).join('')}</div>`}
+    <div class="row nowrap"><textarea id="chatIn" rows="2" placeholder="Type or speak your message"></textarea><button class="btn ghost" onclick="dictate('chatIn',this)" aria-label="Speak">🎤</button></div>
+    <div class="row spread"><button class="btn ghost" onclick="clearChat()">Clear chat</button><button class="btn" onclick="sendChat()" ${chatBusy ? 'disabled' : ''}>Send</button></div></div>`;
+  const box = $('chatBox'); if(box && a.chat.length){const last = box.lastElementChild; if(last) last.scrollIntoView({block: 'nearest'});}
+}
+async function sendChat(text){
+  const a = getArt(); if(!a || chatBusy) return;
+  const inp = $('chatIn'); text = (text || (inp ? inp.value : '')).trim(); if(!text) return;
+  stopListening();
+  a.chat.push({role: 'user', content: text}); chatBusy = true; renderArticle();
+  try{
+    let msgs = a.chat.slice(-20); while(msgs.length && msgs[0].role !== 'user') msgs = msgs.slice(1);
+    const r = await ai('chat', {title: a.title, text: a.text.slice(0, 30000), messages: msgs}, 90000);
+    a.chat.push({role: 'assistant', content: r.reply || '…'}); a.chat = a.chat.slice(-40);
+    touchArt(a); bump('practice'); save();
+  }catch(e){
+    a.chat.pop(); toast(e.message);
+    chatBusy = false; renderArticle(); if($('chatIn')) $('chatIn').value = text; return;
+  }
+  chatBusy = false; if(curArt === a.id && artTab === 'chat') renderArticle();
+}
+function clearChat(){const a = getArt(); if(!a || !a.chat.length) return; if(!confirm('Clear this chat?')) return; a.chat = []; touchArt(a); save(); renderArticle();}
+
 /* ---------- Stats & settings ---------- */
 function streak(){let d = today(); if(!actCount(S.activity[d])) d = addDays(d, -1); let n = 0; while(actCount(S.activity[d]) > 0){n++; d = addDays(d, -1);} return n;}
 function renderStats(){
@@ -673,6 +1108,8 @@ function renderStats(){
     let h = `<span class="ok-t">Connected</span> · last synced ${ago(CFG.lastSync)}`;
     if(CFG.scriptVersion && CFG.scriptVersion < 2) h += '<br><span class="warn-t">Your Apps Script is the older version. Update it to v2 for safer syncing between devices and for Claude auto-fill.</span>';
     else if(CFG.scriptVersion >= 2) h += CFG.ai ? '<br>Claude auto-fill: <span class="ok-t">on ✓</span> (phrases and idioms supported)' : '<br>Claude auto-fill: off. Add <code>ANTHROPIC_KEY</code> in your Apps Script’s Script properties to turn it on.';
+    if(CFG.scriptVersion === 2) h += '<br><span class="warn-t">Article practice needs Google script version 3.</span>';
+    else if(CFG.scriptVersion >= 3) h += '<br>Article practice: ' + (CFG.ai ? '<span class="ok-t">ready ✓</span>' : 'needs your Claude key');
     m.innerHTML = h;
   }
 
@@ -704,7 +1141,7 @@ async function downloadFile(name, text, type){
   return true;
 }
 async function exportJSON(){
-  const data = {app:'word-book', version:2, exported:new Date().toISOString(), words:S.words, activity:S.activity, deleted:S.deleted};
+  const data = {app:'word-book', version:3, exported:new Date().toISOString(), words:S.words, activity:S.activity, deleted:S.deleted, articles:S.articles, deletedArticles:S.deletedArticles};
   if(await downloadFile('word-book-backup-' + today() + '.json', JSON.stringify(data, null, 1), 'application/json')){CFG.lastBackup = Date.now(); saveCfg(); renderStats();}
 }
 function exportCSV(){
@@ -727,9 +1164,9 @@ function importText(text){
     const json = (a2 >= 0 && (a < 0 || a2 < a)) ? text.slice(a2, text.lastIndexOf(']') + 1) : text.slice(a, b + 1);
     inc = normState(JSON.parse(json));
   }catch(e){toast('That isn’t Word Book backup text. It should start with {"words":'); return false;}
-  if(!inc.words.length){toast('No words found in that backup.'); return false;}
-  if(!confirm('Add ' + inc.words.length + ' words from this backup to this device? Nothing here will be deleted.')) return false;
-  inc.deleted = {};
+  if(!inc.words.length && !inc.articles.length){toast('No words found in that backup.'); return false;}
+  if(!confirm('Add ' + inc.words.length + ' words' + (inc.articles.length ? ' and ' + inc.articles.length + ' articles' : '') + ' from this backup to this device? Nothing here will be deleted.')) return false;
+  inc.deleted = {}; inc.deletedArticles = {};
   const before = S.words.length;
   S = mergeState(S, inc); save(); render();
   toast('Restored. ' + (S.words.length - before) + ' new words added.');
@@ -750,7 +1187,7 @@ function init(){
   addEventListener('online', () => sync());
   addEventListener('offline', () => {if(CFG.sheetUrl) setSync('offline');});
   document.addEventListener('visibilitychange', () => {
-    if(document.visibilityState === 'visible'){if(!rv) render(); if(CFG.sheetUrl && Date.now() - CFG.lastSync > 30000) sync();}
+    if(document.visibilityState === 'visible'){if(!rv && !(curTab === 'read' && curArt)) render(); if(CFG.sheetUrl && Date.now() - CFG.lastSync > 30000) sync();}
     else if(pushTimer){sync();}
   });
   addEventListener('beforeinstallprompt', e => {e.preventDefault(); deferredInstall = e; if(curTab === 'stats') renderStats();});
