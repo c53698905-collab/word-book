@@ -198,6 +198,15 @@ mark.ks{background:linear-gradient(transparent 50%,var(--hl) 50%);color:inherit;
         <div class="row end"><button id="aBtn" class="btn" onclick="createArticle()">Create practice</button></div>
         <div id="aMsg" class="status"></div>
       </div>
+      <div class="card">
+        <h2>Look up a term</h2>
+        <p class="hint" style="margin-top:0">Any industry term, product, company or technology. You get a Wikipedia picture and summary, and Claude’s explanation.</p>
+        <div class="row nowrap" style="margin-top:0">
+          <input id="tqText" placeholder="e.g. Salesforce, EBITDA, LMS" autocomplete="off" autocapitalize="off" spellcheck="false" onkeydown="if(event.key==='Enter'){event.preventDefault();lookupTermUI()}">
+          <button class="btn" id="tqBtn" onclick="lookupTermUI()">Look up</button>
+        </div>
+        <div id="tqResult"></div>
+      </div>
       <div id="artList"></div>
     </div>
     <div id="artView" class="hidden"></div>
@@ -266,6 +275,7 @@ mark.ks{background:linear-gradient(transparent 50%,var(--hl) 50%);color:inherit;
     <label for="eMeaning">Meaning</label><textarea id="eMeaning" rows="3"></textarea>
     <label for="eExample">Example sentence</label><textarea id="eExample" rows="2"></textarea>
     <label for="eTags">Tags</label><input id="eTags" autocomplete="off" autocapitalize="off">
+    <div id="eImgBox" style="margin-top:12px"></div>
     <p class="hint" id="eInfo"></p>
     <div class="row spread">
       <button type="button" class="btn danger" onclick="deleteWord()">Delete</button>
@@ -303,7 +313,7 @@ mark.ks{background:linear-gradient(transparent 50%,var(--hl) 50%);color:inherit;
    - Optional sync + backup through your Google Apps Script web app
    - Optional Claude auto-fill through the same Apps Script (v2)
    ============================================================ */
-const APP_VERSION = '4.0.0';
+const APP_VERSION = '4.1.0';
 const KEY = 'word-book-data-v2', CKEY = 'word-book-settings-v2';
 const INTERVALS = [1, 3, 7, 14, 30, 60];          // days between reviews
 const URL_RE = /^https:\/\/script\.google\.com\/.+\/exec$/;
@@ -311,6 +321,7 @@ const URL_RE = /^https:\/\/script\.google\.com\/.+\/exec$/;
 let S = {words: [], activity: {}, deleted: {}, articles: [], deletedArticles: {}};
 let CFG = {sheetUrl: '', lastSync: 0, lastBackup: 0, scriptVersion: 0, ai: false, persisted: false, challenge: null};
 let curTab = 'today', rv = null, editId = null, deferredInstall = null;
+let editImg = null, lastTerm = null;
 let curArt = null, artTab = 'read', rc = null, recog = null, showAns = {}, phraseIdx = null, chatBusy = false;
 let syncing = false, syncAgain = false, pushTimer = null, syncState = 'local', lookSeq = 0;
 
@@ -692,6 +703,7 @@ function openEdit(id){
   editId = id;
   $('eText').value = w.text; $('ePron').value = w.pron; $('eMeaning').value = w.meaning; $('eExample').value = w.example; $('eTags').value = w.tags.join(', ');
   $('eMsg').textContent = '';
+  editImg = null; renderEditImg(w);
   $('eInfo').textContent = `Added ${fmtDate(w.added)} · reviewed ${w.reviews}× · missed ${w.misses}× · ${statusText(w)}`;
   $('editDlg').showModal();
 }
@@ -699,7 +711,9 @@ function saveEdit(){
   const w = S.words.find(x => x.id === editId); if(!w) return;
   const f = readForm('e');
   if(!f.text){$('eMsg').textContent = 'The word can’t be empty.'; return;}
-  Object.assign(w, f); touch(w); save(); $('editDlg').close(); render(); toast('Updated ✓');
+  Object.assign(w, f);
+  if(editImg){w.img = editImg.img; w.imgPage = editImg.page; w.imgDrive = editImg.driveId;}
+  touch(w); save(); $('editDlg').close(); render(); toast('Updated ✓');
 }
 function deleteWord(){
   const w = S.words.find(x => x.id === editId); if(!w) return;
@@ -962,6 +976,59 @@ function renderTerms(a){
     <div class="row" style="justify-content:center">${busy ? '<span class="hint">Updating terms…</span>' : `<button class="btn ghost" onclick="fetchTerms(${J(a.id)})">Find terms again</button>`}</div>`;
 }
 
+/* ---------- Look up a term on Wikipedia ---------- */
+function termCardHTML(t, actions){
+  return `<div class="card" style="margin:12px 0 0">${t.img ? imgTag(t, 'timg') : `<div class="noimg">${TYPE_ICON[t.type] || '📘'}</div>`}
+    <div class="row spread" style="margin:0"><div><b style="font-size:17px">${esc(t.text)}</b> <button class="spk" onclick="speakText(${J(t.text)})" aria-label="Listen">🔊</button></div><span class="chip">${esc(t.type || 'term')}</span></div>
+    ${t.pron ? `<div class="pron">${esc(t.pron)}</div>` : ''}${t.meaning ? `<div style="margin-top:4px">${esc(t.meaning)}</div>` : ''}
+    ${t.example ? `<div class="ex" style="margin-top:4px">“${esc(t.example)}”</div>` : ''}
+    ${t.extract ? `<div class="fb"><b>Wikipedia says</b><div>${esc(t.extract)}</div></div>` : ''}
+    ${t.isPerson ? '<p class="hint">This is a person, so no picture is saved.</p>' : ''}
+    <div class="row spread"><span class="credit">${t.page ? `Source: <a href="${esc(t.page)}" target="_blank" rel="noopener">Wikipedia</a>` : (t.isPerson ? '' : 'Not found on Wikipedia')}</span>${actions || ''}</div></div>`;
+}
+async function lookupTermUI(){
+  const q = $('tqText').value.trim(), box = $('tqResult'), btn = $('tqBtn');
+  if(!q){box.innerHTML = '<p class="hint">Type a term first.</p>'; return;}
+  btn.disabled = true; box.innerHTML = '<p class="hint">Looking up “' + esc(q) + '”…</p>';
+  try{
+    const r = await ai('lookupTerm', {term: q}, 90000, 5);
+    lastTerm = normTerm(r.term); lastTerm.extract = r.term.extract || ''; lastTerm.isPerson = !!r.term.isPerson;
+    renderLastTerm(r.reused);
+  }catch(e){box.innerHTML = '<p class="warn-t">' + esc(e.message) + '</p>';}
+  finally{btn.disabled = false;}
+}
+function renderLastTerm(reused){
+  const t = lastTerm; if(!t) return;
+  const has = inBook(t.text);
+  $('tqResult').innerHTML = termCardHTML(t, has ? '<span class="hint">In review ✓</span>' : '<button class="btn" onclick="addLastTerm()">+ Review</button>')
+    + (reused ? '<p class="hint">From your Terms library (saved earlier).</p>' : '');
+}
+function addLastTerm(){
+  if(!lastTerm) return;
+  const added = termToBook(lastTerm, 'looked up'); save(); updateBadge();
+  toast(added ? 'Added to review ✓' : 'Already in your Word Book (picture added if it had none)');
+  renderLastTerm();
+}
+function renderEditImg(w){
+  const cur = editImg || (w.img ? {img: w.img, page: w.imgPage, driveId: w.imgDrive} : null);
+  $('eImgBox').innerHTML = (cur && cur.img ? imgTag({img: cur.img, driveId: cur.driveId}, 'cardimg') : '') +
+    `<div class="row" style="margin-top:0"><button type="button" class="btn ghost" id="eImgBtn" onclick="findPictureForEdit()">🖼 ${cur && cur.img ? 'Find a different picture' : 'Find picture'}</button>
+    ${cur && cur.img ? '<button type="button" class="btn danger" onclick="removeEditImg()">Remove picture</button>' : ''}</div><div id="eImgMsg" class="hint"></div>`;
+}
+async function findPictureForEdit(){
+  const w = S.words.find(x => x.id === editId); if(!w) return;
+  const q = $('eText').value.trim(); if(!q) return;
+  const b = $('eImgBtn'); b.disabled = true; $('eImgMsg').textContent = 'Looking on Wikipedia…';
+  try{
+    const r = await ai('lookupTerm', {term: q}, 90000, 5), t = r.term;
+    if(!t.img){$('eImgMsg').textContent = t.isPerson ? 'This is a person, so no picture is added.' : 'No Wikipedia picture found for this word.'; b.disabled = false; return;}
+    editImg = {img: t.img, page: t.page, driveId: t.driveId};
+    if(!$('eMeaning').value.trim() && t.meaning) $('eMeaning').value = t.meaning;
+    renderEditImg(w); $('eImgMsg').textContent = 'Picture found. Tap Save to keep it.';
+  }catch(e){$('eImgMsg').textContent = e.message; b.disabled = false;}
+}
+function removeEditImg(){const w = S.words.find(x => x.id === editId); if(!w) return; editImg = {img: '', page: '', driveId: ''}; renderEditImg(w); $('eImgMsg').textContent = 'Picture removed. Tap Save to confirm.';}
+
 /* ---------- Speech recognition (microphone) ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 function stopListening(){if(recog){try{recog.abort();}catch(e){} recog = null;}}
@@ -1201,6 +1268,7 @@ function renderStats(){
     else if(CFG.scriptVersion >= 3) h += '<br>Article practice: ' + (CFG.ai ? '<span class="ok-t">ready ✓</span>' : 'needs your Claude key');
     if(CFG.scriptVersion === 3) h += '<br><span class="warn-t">Industry terms with pictures need Google script version 4.</span>';
     else if(CFG.scriptVersion >= 4 && CFG.ai) h += '<br>Industry terms with pictures: <span class="ok-t">ready ✓</span>';
+    if(CFG.scriptVersion === 4) h += '<br><span class="warn-t">Looking up your own terms needs Google script version 5.</span>';
     m.innerHTML = h;
   }
 

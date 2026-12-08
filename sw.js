@@ -1,6 +1,6 @@
 // Word Book service worker: lets the app open and work offline.
 // Your words are NOT stored here; they live in the browser's local storage.
-const CACHE = 'word-book-v4.0.0';
+const CACHE = 'word-book-v4.1.0';
 const IMG_CACHE = 'word-book-images'; // term pictures, kept for offline use
 const ASSETS = [
   './',
