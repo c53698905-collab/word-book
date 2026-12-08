@@ -101,7 +101,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .ok-t{color:var(--good)}.warn-t{color:var(--bad)}
 code{background:var(--chip);border-radius:5px;padding:1px 5px;font-size:13px}
 /* articles */
-.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;background:var(--chip);border-radius:12px;padding:4px;margin:12px 0}
+.seg{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;background:var(--chip);border-radius:12px;padding:4px;margin:12px 0}
 .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;padding:6px 2px;border-radius:9px;cursor:pointer;line-height:1.25;min-width:0}
 .seg button small{display:block;font-size:11px;opacity:.8}
 .seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
@@ -122,6 +122,13 @@ mark.ks{background:linear-gradient(transparent 50%,var(--hl) 50%);color:inherit;
 .bub.assistant{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:5px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;cursor:pointer}
 .mic.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+.timg{display:block;width:100%;height:170px;object-fit:contain;background:#fff;border-radius:12px;border:1px solid var(--line);margin-bottom:10px}
+.cardimg{display:block;max-width:100%;max-height:170px;object-fit:contain;margin:0 auto 12px;border-radius:12px;background:#fff}
+.thumb{float:right;width:58px;height:58px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;margin:0 0 6px 10px}
+.noimg{display:flex;align-items:center;justify-content:center;height:90px;font-size:38px;background:var(--chip);border-radius:12px;margin-bottom:10px}
+.tgrid{display:grid;grid-template-columns:1fr;gap:12px}@media(min-width:560px){.tgrid{grid-template-columns:1fr 1fr}}
+.tgrid .card{margin:0}
+.credit{font-size:11.5px;color:var(--muted)}.credit a{color:var(--muted)}
 .steps{display:flex;gap:6px;margin:4px 0 10px}.steps span{flex:1;height:4px;border-radius:9px;background:var(--line)}.steps span.on{background:var(--pri)}
 </style>
 </head>
@@ -296,7 +303,7 @@ mark.ks{background:linear-gradient(transparent 50%,var(--hl) 50%);color:inherit;
    - Optional sync + backup through your Google Apps Script web app
    - Optional Claude auto-fill through the same Apps Script (v2)
    ============================================================ */
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '4.0.0';
 const KEY = 'word-book-data-v2', CKEY = 'word-book-settings-v2';
 const INTERVALS = [1, 3, 7, 14, 30, 60];          // days between reviews
 const URL_RE = /^https:\/\/script\.google\.com\/.+\/exec$/;
@@ -341,7 +348,8 @@ function normWord(w){
     reviews: Number(w.reviews) || 0,
     misses: Number(w.misses) || 0,
     used: toList(w.used ?? w.usedDates).map(normDate).filter(Boolean),
-    updated: Number(w.updated) || 0
+    updated: Number(w.updated) || 0,
+    img: String(w.img || ''), imgPage: String(w.imgPage || ''), imgDrive: String(w.imgDrive || '')
   };
 }
 function normState(d){
@@ -364,8 +372,15 @@ function normArticle(a){
     phrases: arr(a.phrases).map(x => ({text: String(x.text || '').trim(), inText: String(x.inText || x.text || '').trim(), meaning: String(x.meaning || ''), pron: String(x.pron || ''), example: String(x.example || ''),
       mine: String(x.mine || ''), feedback: String(x.feedback || ''), improved: String(x.improved || ''), ok: !!x.ok})).filter(x => x.text),
     questions: arr(a.questions).map(x => ({q: String(x.q || x.question || ''), a: String(x.a || x.answer || ''), mine: String(x.mine || ''), feedback: String(x.feedback || ''), ok: !!x.ok})).filter(x => x.q),
-    chat: arr(a.chat).filter(m => m && (m.role === 'user' || m.role === 'assistant') && m.content).map(m => ({role: m.role, content: String(m.content)})).slice(-40)
+    chat: arr(a.chat).filter(m => m && (m.role === 'user' || m.role === 'assistant') && m.content).map(m => ({role: m.role, content: String(m.content)})).slice(-40),
+    topic: String(a.topic || ''),
+    terms: arr(a.terms).map(normTerm).filter(t => t.text)
   };
+}
+function normTerm(t){
+  t = t || {};
+  return {text: String(t.text || '').trim(), type: String(t.type || 'term'), meaning: String(t.meaning || ''), pron: String(t.pron || ''), example: String(t.example || ''),
+    img: String(t.img || ''), page: String(t.page || ''), driveId: String(t.driveId || '')};
 }
 const isDue = w => w.nextReview <= today();
 const isMastered = w => w.level >= INTERVALS.length;
@@ -424,7 +439,7 @@ function mergeState(L, R){
   return {words, activity, deleted, articles, deletedArticles};
 }
 function sig(st){
-  const rows = st.words.map(w => [w.id,w.text,w.pron,w.meaning,w.example,w.tags.join(','),w.added,w.level,w.nextReview,w.reviews,w.misses,w.used.join(',')])
+  const rows = st.words.map(w => [w.id,w.text,w.pron,w.meaning,w.example,w.tags.join(','),w.added,w.level,w.nextReview,w.reviews,w.misses,w.used.join(','),w.img])
     .sort((a,b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
   return JSON.stringify([rows, Object.keys(st.activity).sort().map(k => [k, actCount(st.activity[k])]), Object.keys(st.deleted).sort()]);
 }
@@ -612,7 +627,7 @@ function renderToday(){
     box.innerHTML = '<div class="card hero"><div class="eyebrow">Welcome</div><div class="bigword">Your Word Book</div><p>Add your first word below. Each day you get one word to use in real life, plus a short review of words that are due.</p></div>';
   }else{
     const usedToday = w.used.includes(today());
-    box.innerHTML = `<div class="card hero"><div class="eyebrow">Today’s challenge</div>
+    box.innerHTML = `<div class="card hero"><div class="eyebrow">Today’s challenge</div>${w.img ? imgTag(w, 'cardimg') : ''}
       <div class="bigword"><mark>${esc(w.text)}</mark> <button class="spk" onclick="speak(${J(w.id)})" aria-label="Listen">🔊</button></div>
       ${w.pron ? `<div class="pron">${esc(w.pron)}</div>` : ''}
       <p>${esc(w.meaning)}</p>${w.example ? `<p class="ex">“${esc(w.example)}”</p>` : ''}
@@ -647,7 +662,7 @@ function addWord(){
 function levelDots(w){let s = ''; for(let i = 0; i < INTERVALS.length; i++) s += `<i class="${i < w.level ? 'on' : ''}"></i>`; return `<span class="dots" title="Level ${w.level} of ${INTERVALS.length}">${s}</span>`;}
 function statusText(w){return isDue(w) ? 'Due now' : (isMastered(w) ? 'Mastered · next ' : 'Next review ') + fmtDate(w.nextReview);}
 function itemHTML(w){
-  return `<div class="item" onclick="openEdit(${J(w.id)})">
+  return `<div class="item" onclick="openEdit(${J(w.id)})">${w.img ? imgTag(w, 'thumb') : ''}
     <div class="row spread" style="margin:0"><div><span class="w">${esc(w.text)}</span> <button class="spk" onclick="event.stopPropagation();speak(${J(w.id)})" aria-label="Listen">🔊</button></div>${levelDots(w)}</div>
     ${w.pron ? `<div class="pron">${esc(w.pron)}</div>` : ''}<div class="m">${esc(w.meaning)}</div>
     ${w.example ? `<div class="ex">“${esc(w.example)}”</div>` : ''}
@@ -717,7 +732,7 @@ function renderReview(){
   const w = S.words.find(x => x.id === rv.q[rv.i]);
   if(!w){rv.i++; renderReview(); return;}
   box.innerHTML = `<div class="hint pad">${rv.practice ? 'Practice · ' : ''}${rv.i + 1} of ${rv.q.length}</div>
-    <div class="card flash"><div class="bigword">${esc(w.text)} <button class="spk" onclick="speak(${J(w.id)})" aria-label="Listen">🔊</button></div>
+    <div class="card flash">${w.img ? imgTag(w, 'cardimg') : ''}<div class="bigword">${esc(w.text)} <button class="spk" onclick="speak(${J(w.id)})" aria-label="Listen">🔊</button></div>
     ${rv.shown ? `${w.pron ? `<div class="pron">${esc(w.pron)}</div>` : ''}<p>${esc(w.meaning)}</p>${w.example ? `<p class="ex">“${esc(w.example)}”</p>` : ''}` : '<p class="hint">Say what it means, then check.</p>'}</div>
     ${rv.shown ? `<div class="row two"><button class="btn bad" onclick="grade(false)">Missed it</button><button class="btn good" onclick="grade(true)">Got it</button></div>`
                : `<button class="btn wide" onclick="showAnswer()">Show answer</button>`}
@@ -733,10 +748,11 @@ function grade(ok){
 }
 
 /* ---------- Articles: Claude helper ---------- */
-async function ai(action, payload, ms){
+async function ai(action, payload, ms, minV){
+  minV = minV || 3;
   if(!CFG.sheetUrl) throw new Error('Connect your Google Sheet first (Stats tab).');
   if(!navigator.onLine) throw new Error('You are offline. Claude needs the internet.');
-  if(CFG.scriptVersion < 3) throw new Error('Update your Google script to version 3 first, then tap Sync now in Stats.');
+  if(CFG.scriptVersion < minV) throw new Error('Update your Google script to version ' + minV + ' first, then tap Sync now in Stats.');
   if(!CFG.ai) throw new Error('Claude isn’t connected yet. Add your key in Script properties, then tap Sync now in Stats.');
   const res = await fetchT(CFG.sheetUrl, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({action}, payload))}, ms || 60000);
   let d = null; try{d = await res.json();}catch(e){}
@@ -784,6 +800,7 @@ async function createArticle(){
     touchArt(a); S.articles.unshift(a); bump('practice'); save();
     ['aTitle','aUrl','aText'].forEach(i => $(i).value = ''); msg.textContent = '';
     openArticle(a.id);
+    if(CFG.scriptVersion >= 4) fetchTerms(a.id, true);
     toast('Practice ready ✓');
   }catch(e){
     msg.innerHTML = '<span class="warn-t">' + esc(e.message) + '</span>' + (url && !text ? '<br>Tip: copy the article text and paste it in the box instead.' : '');
@@ -813,7 +830,7 @@ function renderArticle(){
     ${a.summary ? `<p>${esc(a.summary)}</p>` : ''}</div>
     <div class="seg">${tabs.map(([k,l]) => `<button class="${artTab === k ? 'on' : ''}" onclick="setArtTab('${k}')">${l}</button>`).join('')}</div>
     <div id="artBody"></div>`;
-  ({read: renderArtRead, recite: renderRecite, use: renderUse, questions: renderQuestions, chat: renderChat})[artTab](a);
+  ({read: renderArtRead, terms: renderTerms, recite: renderRecite, use: renderUse, questions: renderQuestions, chat: renderChat})[artTab](a);
 }
 
 /* ---------- Articles: Read ---------- */
@@ -872,6 +889,77 @@ function addAllPhrases(){
   const a = getArt(); if(!a) return;
   let n = 0; a.phrases.forEach((p, i) => {if(addPhraseToBook(i, true)) n++;});
   toast(n ? n + ' phrases added to your Word Book ✓' : 'They’re all in your Word Book already');
+}
+
+/* ---------- Articles: industry terms with pictures ---------- */
+const termsBusy = {}, termsErr = {}, imgCache = {};
+const TYPE_ICON = {term: '📘', product: '📦', company: '🏢', organization: '🏛️', technology: '💻', industry: '🏭'};
+function imgTag(o, cls){
+  const src = o.img || '', drive = o.imgDrive || o.driveId || '';
+  if(!src) return '';
+  return `<img class="${cls}" src="${esc((drive && imgCache[drive]) || src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="imgFallback(this,${J(drive)})">`;
+}
+function imgFallback(el, drive){
+  // If the Wikipedia picture can't load, use your saved copy from Google Drive
+  if(!drive || el.dataset.fb){el.style.display = 'none'; return;}
+  el.dataset.fb = '1';
+  if(imgCache[drive]){el.src = imgCache[drive]; return;}
+  ai('image', {driveId: drive}, 30000, 4)
+    .then(r => {imgCache[drive] = 'data:' + r.mime + ';base64,' + r.data; el.src = imgCache[drive];})
+    .catch(() => {el.style.display = 'none';});
+}
+function termTag(topic){return String(topic || '').toLowerCase().replace(/[^a-z0-9 &-]/g, '').trim().slice(0, 30);}
+function termToBook(t, tag){
+  const ex = S.words.find(w => w.text.trim().toLowerCase() === t.text.trim().toLowerCase());
+  if(ex){
+    if(!ex.img && t.img){ex.img = t.img; ex.imgPage = t.page; ex.imgDrive = t.driveId; if(!ex.tags.includes('term')) ex.tags.push('term'); touch(ex);}
+    return false;
+  }
+  const w = normWord({id: uid(), text: t.text, pron: t.pron, meaning: t.meaning, example: t.example, tags: ['term'].concat(tag ? [tag] : []),
+    added: today(), level: 0, nextReview: addDays(today(), 1), img: t.img, imgPage: t.page, imgDrive: t.driveId});
+  touch(w); S.words.unshift(w); bump('added');
+  return true;
+}
+function addTermsToBook(a){let n = 0; const tag = termTag(a.topic); a.terms.forEach(t => {if(termToBook(t, tag)) n++;}); return n;}
+function refreshArt(id){
+  if(curTab !== 'read' || curArt !== id) return;
+  if(artTab === 'terms') renderArticle(); else {const a = getArt(); if(a) renderArticleTabsOnly(a);}
+}
+async function fetchTerms(id, auto){
+  const a = S.articles.find(x => x.id === id); if(!a || termsBusy[id]) return;
+  termsBusy[id] = true; delete termsErr[id]; refreshArt(id);
+  try{
+    const r = await ai('terms', {title: a.title, text: a.text.slice(0, 30000), articleId: id}, 240000, 4);
+    const b = S.articles.find(x => x.id === id); if(!b) return;
+    b.topic = r.topic || b.topic; b.terms = (r.terms || []).map(normTerm).filter(t => t.text); touchArt(b);
+    const n = addTermsToBook(b);
+    save(); updateBadge();
+    toast(b.terms.length + ' industry terms found' + (n ? ' · ' + n + ' added to review' : ''));
+  }catch(e){termsErr[id] = e.message; if(!auto) toast(e.message);}
+  finally{delete termsBusy[id]; refreshArt(id);}
+}
+function addTermFromArticle(i){
+  const a = getArt(), t = a && a.terms[i]; if(!t) return;
+  if(termToBook(t, termTag(a.topic))){save(); updateBadge(); toast('Added to review ✓');} else toast('Already in your Word Book');
+  renderArticle();
+}
+function renderTerms(a){
+  const busy = termsBusy[a.id], err = termsErr[a.id];
+  if(!a.terms.length){
+    $('artBody').innerHTML = `<div class="card center">${busy
+      ? '<div class="big">🔎</div><p>Claude is finding the industry terms and pictures…<br><span class="hint">About 30 to 60 seconds. You can keep practicing in the other tabs.</span></p>'
+      : `<p>Learn the professional terms, products, companies and technologies in this article, with a picture for each.</p>${err ? `<p class="warn-t">${esc(err)}</p>` : ''}<button class="btn" onclick="fetchTerms(${J(a.id)})">Find terms</button>`}</div>`;
+    return;
+  }
+  $('artBody').innerHTML = `<div class="card" style="margin-bottom:12px"><div class="eyebrow">Field</div><b style="font-size:17px">${esc(a.topic || 'Industry terms')}</b>
+      <div class="hint">${a.terms.length} terms · added to your review with pictures · picture copies saved in Google Drive</div></div>
+    <div class="tgrid">${a.terms.map((t, i) => `<div class="card">${t.img ? imgTag(t, 'timg') : `<div class="noimg">${TYPE_ICON[t.type] || '📘'}</div>`}
+      <div class="row spread" style="margin:0"><div><b style="font-size:17px">${esc(t.text)}</b> <button class="spk" onclick="speakText(${J(t.text)})" aria-label="Listen">🔊</button></div><span class="chip">${esc(t.type)}</span></div>
+      ${t.pron ? `<div class="pron">${esc(t.pron)}</div>` : ''}<div style="margin-top:4px">${esc(t.meaning)}</div>
+      ${t.example ? `<div class="ex" style="margin-top:4px">“${esc(t.example)}”</div>` : ''}
+      <div class="row spread"><span class="credit">${t.page ? `Picture: <a href="${esc(t.page)}" target="_blank" rel="noopener">Wikipedia</a>` : (t.img ? 'Picture: Wikipedia' : 'No picture found')}</span>
+      ${inBook(t.text) ? '<span class="hint">In review ✓</span>' : `<button class="btn ghost" onclick="addTermFromArticle(${i})">+ Review</button>`}</div></div>`).join('')}</div>
+    <div class="row" style="justify-content:center">${busy ? '<span class="hint">Updating terms…</span>' : `<button class="btn ghost" onclick="fetchTerms(${J(a.id)})">Find terms again</button>`}</div>`;
 }
 
 /* ---------- Speech recognition (microphone) ---------- */
@@ -1022,7 +1110,8 @@ async function phraseFeedback(i){
 }
 function artTabLabels(a){
   const p = artProg(a);
-  return [['read','Read<small>📖</small>'],['recite',`Recite<small>${p.s}/${p.sn}</small>`],['use',`Use it<small>${p.p}/${p.pn}</small>`],['questions',`Q&amp;A<small>${p.q}/${p.qn}</small>`],['chat','Chat<small>💬</small>']];
+  const tn = a.terms.length;
+  return [['read','Read<small>📖</small>'],['terms',`Terms<small>${termsBusy[a.id] ? '…' : tn || '＋'}</small>`],['recite',`Recite<small>${p.s}/${p.sn}</small>`],['use',`Use it<small>${p.p}/${p.pn}</small>`],['questions',`Q&amp;A<small>${p.q}/${p.qn}</small>`],['chat','Chat<small>💬</small>']];
 }
 function renderArticleTabsOnly(a){
   const labels = artTabLabels(a);
@@ -1110,6 +1199,8 @@ function renderStats(){
     else if(CFG.scriptVersion >= 2) h += CFG.ai ? '<br>Claude auto-fill: <span class="ok-t">on ✓</span> (phrases and idioms supported)' : '<br>Claude auto-fill: off. Add <code>ANTHROPIC_KEY</code> in your Apps Script’s Script properties to turn it on.';
     if(CFG.scriptVersion === 2) h += '<br><span class="warn-t">Article practice needs Google script version 3.</span>';
     else if(CFG.scriptVersion >= 3) h += '<br>Article practice: ' + (CFG.ai ? '<span class="ok-t">ready ✓</span>' : 'needs your Claude key');
+    if(CFG.scriptVersion === 3) h += '<br><span class="warn-t">Industry terms with pictures need Google script version 4.</span>';
+    else if(CFG.scriptVersion >= 4 && CFG.ai) h += '<br>Industry terms with pictures: <span class="ok-t">ready ✓</span>';
     m.innerHTML = h;
   }
 
