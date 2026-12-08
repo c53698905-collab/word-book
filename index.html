@@ -198,15 +198,6 @@ mark.ks{background:linear-gradient(transparent 50%,var(--hl) 50%);color:inherit;
         <div class="row end"><button id="aBtn" class="btn" onclick="createArticle()">Create practice</button></div>
         <div id="aMsg" class="status"></div>
       </div>
-      <div class="card">
-        <h2>Look up a term</h2>
-        <p class="hint" style="margin-top:0">Any industry term, product, company or technology. You get a Wikipedia picture and summary, and Claude’s explanation.</p>
-        <div class="row nowrap" style="margin-top:0">
-          <input id="tqText" placeholder="e.g. Salesforce, EBITDA, LMS" autocomplete="off" autocapitalize="off" spellcheck="false" onkeydown="if(event.key==='Enter'){event.preventDefault();lookupTermUI()}">
-          <button class="btn" id="tqBtn" onclick="lookupTermUI()">Look up</button>
-        </div>
-        <div id="tqResult"></div>
-      </div>
       <div id="artList"></div>
     </div>
     <div id="artView" class="hidden"></div>
@@ -313,7 +304,7 @@ mark.ks{background:linear-gradient(transparent 50%,var(--hl) 50%);color:inherit;
    - Optional sync + backup through your Google Apps Script web app
    - Optional Claude auto-fill through the same Apps Script (v2)
    ============================================================ */
-const APP_VERSION = '4.1.0';
+const APP_VERSION = '4.2.0';
 const KEY = 'word-book-data-v2', CKEY = 'word-book-settings-v2';
 const INTERVALS = [1, 3, 7, 14, 30, 60];          // days between reviews
 const URL_RE = /^https:\/\/script\.google\.com\/.+\/exec$/;
@@ -321,7 +312,7 @@ const URL_RE = /^https:\/\/script\.google\.com\/.+\/exec$/;
 let S = {words: [], activity: {}, deleted: {}, articles: [], deletedArticles: {}};
 let CFG = {sheetUrl: '', lastSync: 0, lastBackup: 0, scriptVersion: 0, ai: false, persisted: false, challenge: null};
 let curTab = 'today', rv = null, editId = null, deferredInstall = null;
-let editImg = null, lastTerm = null;
+let editImg = null;
 let curArt = null, artTab = 'read', rc = null, recog = null, showAns = {}, phraseIdx = null, chatBusy = false;
 let syncing = false, syncAgain = false, pushTimer = null, syncState = 'local', lookSeq = 0;
 
@@ -391,7 +382,7 @@ function normArticle(a){
 function normTerm(t){
   t = t || {};
   return {text: String(t.text || '').trim(), type: String(t.type || 'term'), meaning: String(t.meaning || ''), pron: String(t.pron || ''), example: String(t.example || ''),
-    img: String(t.img || ''), page: String(t.page || ''), driveId: String(t.driveId || '')};
+    img: String(t.img || ''), page: String(t.page || ''), driveId: String(t.driveId || ''), extract: String(t.extract || ''), manual: !!t.manual};
 }
 const isDue = w => w.nextReview <= today();
 const isMastered = w => w.level >= INTERVALS.length;
@@ -945,7 +936,9 @@ async function fetchTerms(id, auto){
   try{
     const r = await ai('terms', {title: a.title, text: a.text.slice(0, 30000), articleId: id}, 240000, 4);
     const b = S.articles.find(x => x.id === id); if(!b) return;
-    b.topic = r.topic || b.topic; b.terms = (r.terms || []).map(normTerm).filter(t => t.text); touchArt(b);
+    b.topic = r.topic || b.topic;
+    const found = (r.terms || []).map(normTerm).filter(t => t.text), names = new Set(found.map(t => t.text.toLowerCase()));
+    b.terms = b.terms.filter(t => t.manual && !names.has(t.text.toLowerCase())).concat(found); touchArt(b);
     const n = addTermsToBook(b);
     save(); updateBadge();
     toast(b.terms.length + ' industry terms found' + (n ? ' · ' + n + ' added to review' : ''));
@@ -957,57 +950,59 @@ function addTermFromArticle(i){
   if(termToBook(t, termTag(a.topic))){save(); updateBadge(); toast('Added to review ✓');} else toast('Already in your Word Book');
   renderArticle();
 }
-function renderTerms(a){
-  const busy = termsBusy[a.id], err = termsErr[a.id];
-  if(!a.terms.length){
-    $('artBody').innerHTML = `<div class="card center">${busy
-      ? '<div class="big">🔎</div><p>Claude is finding the industry terms and pictures…<br><span class="hint">About 30 to 60 seconds. You can keep practicing in the other tabs.</span></p>'
-      : `<p>Learn the professional terms, products, companies and technologies in this article, with a picture for each.</p>${err ? `<p class="warn-t">${esc(err)}</p>` : ''}<button class="btn" onclick="fetchTerms(${J(a.id)})">Find terms</button>`}</div>`;
-    return;
-  }
-  $('artBody').innerHTML = `<div class="card" style="margin-bottom:12px"><div class="eyebrow">Field</div><b style="font-size:17px">${esc(a.topic || 'Industry terms')}</b>
-      <div class="hint">${a.terms.length} terms · added to your review with pictures · picture copies saved in Google Drive</div></div>
-    <div class="tgrid">${a.terms.map((t, i) => `<div class="card">${t.img ? imgTag(t, 'timg') : `<div class="noimg">${TYPE_ICON[t.type] || '📘'}</div>`}
-      <div class="row spread" style="margin:0"><div><b style="font-size:17px">${esc(t.text)}</b> <button class="spk" onclick="speakText(${J(t.text)})" aria-label="Listen">🔊</button></div><span class="chip">${esc(t.type)}</span></div>
-      ${t.pron ? `<div class="pron">${esc(t.pron)}</div>` : ''}<div style="margin-top:4px">${esc(t.meaning)}</div>
-      ${t.example ? `<div class="ex" style="margin-top:4px">“${esc(t.example)}”</div>` : ''}
-      <div class="row spread"><span class="credit">${t.page ? `Picture: <a href="${esc(t.page)}" target="_blank" rel="noopener">Wikipedia</a>` : (t.img ? 'Picture: Wikipedia' : 'No picture found')}</span>
-      ${inBook(t.text) ? '<span class="hint">In review ✓</span>' : `<button class="btn ghost" onclick="addTermFromArticle(${i})">+ Review</button>`}</div></div>`).join('')}</div>
-    <div class="row" style="justify-content:center">${busy ? '<span class="hint">Updating terms…</span>' : `<button class="btn ghost" onclick="fetchTerms(${J(a.id)})">Find terms again</button>`}</div>`;
+function termLookupBox(a){
+  return `<div class="card" style="margin-bottom:12px"><h2>Look up a term</h2>
+    <p class="hint" style="margin-top:0">Add any term, product, company or technology to this article. You get a Wikipedia picture and summary, and Claude explains it for ${esc(a.topic || 'this field')}.</p>
+    <div class="row nowrap" style="margin-top:0">
+      <input id="tqText" placeholder="e.g. Salesforce, EBITDA, LMS" autocomplete="off" autocapitalize="off" spellcheck="false" onkeydown="if(event.key==='Enter'){event.preventDefault();lookupTermInArticle()}">
+      <button class="btn" id="tqBtn" onclick="lookupTermInArticle()">Look up</button>
+    </div><div id="tqMsg" class="hint" style="margin-top:6px"></div></div>`;
 }
-
-/* ---------- Look up a term on Wikipedia ---------- */
 function termCardHTML(t, actions){
-  return `<div class="card" style="margin:12px 0 0">${t.img ? imgTag(t, 'timg') : `<div class="noimg">${TYPE_ICON[t.type] || '📘'}</div>`}
+  return `<div class="card">${t.img ? imgTag(t, 'timg') : `<div class="noimg">${TYPE_ICON[t.type] || '📘'}</div>`}
     <div class="row spread" style="margin:0"><div><b style="font-size:17px">${esc(t.text)}</b> <button class="spk" onclick="speakText(${J(t.text)})" aria-label="Listen">🔊</button></div><span class="chip">${esc(t.type || 'term')}</span></div>
     ${t.pron ? `<div class="pron">${esc(t.pron)}</div>` : ''}${t.meaning ? `<div style="margin-top:4px">${esc(t.meaning)}</div>` : ''}
     ${t.example ? `<div class="ex" style="margin-top:4px">“${esc(t.example)}”</div>` : ''}
     ${t.extract ? `<div class="fb"><b>Wikipedia says</b><div>${esc(t.extract)}</div></div>` : ''}
-    ${t.isPerson ? '<p class="hint">This is a person, so no picture is saved.</p>' : ''}
-    <div class="row spread"><span class="credit">${t.page ? `Source: <a href="${esc(t.page)}" target="_blank" rel="noopener">Wikipedia</a>` : (t.isPerson ? '' : 'Not found on Wikipedia')}</span>${actions || ''}</div></div>`;
+    <div class="row spread"><span class="credit">${t.page ? `Picture: <a href="${esc(t.page)}" target="_blank" rel="noopener">Wikipedia</a>` : (t.img ? 'Picture: Wikipedia' : 'No picture found')}</span>${actions || ''}</div></div>`;
 }
-async function lookupTermUI(){
-  const q = $('tqText').value.trim(), box = $('tqResult'), btn = $('tqBtn');
-  if(!q){box.innerHTML = '<p class="hint">Type a term first.</p>'; return;}
-  btn.disabled = true; box.innerHTML = '<p class="hint">Looking up “' + esc(q) + '”…</p>';
+function renderTerms(a){
+  const busy = termsBusy[a.id], err = termsErr[a.id];
+  let body;
+  if(!a.terms.length){
+    body = `<div class="card center">${busy
+      ? '<div class="big">🔎</div><p>Claude is finding the industry terms and pictures…<br><span class="hint">About 30 to 60 seconds. You can keep practicing in the other tabs.</span></p>'
+      : `<p>Learn the professional terms, products, companies and technologies in this article, with a picture for each.</p>${err ? `<p class="warn-t">${esc(err)}</p>` : ''}<button class="btn" onclick="fetchTerms(${J(a.id)})">Find terms</button>`}</div>`;
+  }else{
+    body = `<div class="card" style="margin-bottom:12px"><div class="eyebrow">Field</div><b style="font-size:17px">${esc(a.topic || 'Industry terms')}</b>
+        <div class="hint">${a.terms.length} terms · added to your review with pictures · picture copies saved in Google Drive</div></div>
+      <div class="tgrid">${a.terms.map((t, i) => termCardHTML(t, inBook(t.text) ? '<span class="hint">In review ✓</span>' : `<button class="btn ghost" onclick="addTermFromArticle(${i})">+ Review</button>`)).join('')}</div>
+      <div class="row" style="justify-content:center">${busy ? '<span class="hint">Updating terms…</span>' : `<button class="btn ghost" onclick="fetchTerms(${J(a.id)})">Find terms again</button>`}</div>`;
+  }
+  $('artBody').innerHTML = termLookupBox(a) + body;
+}
+async function lookupTermInArticle(){
+  const a = getArt(); if(!a) return;
+  const q = $('tqText').value.trim(), msg = $('tqMsg'), btn = $('tqBtn');
+  if(!q){msg.textContent = 'Type a term first.'; return;}
+  btn.disabled = true; msg.textContent = 'Looking up “' + q + '” on Wikipedia…';
   try{
-    const r = await ai('lookupTerm', {term: q}, 90000, 5);
-    lastTerm = normTerm(r.term); lastTerm.extract = r.term.extract || ''; lastTerm.isPerson = !!r.term.isPerson;
-    renderLastTerm(r.reused);
-  }catch(e){box.innerHTML = '<p class="warn-t">' + esc(e.message) + '</p>';}
-  finally{btn.disabled = false;}
-}
-function renderLastTerm(reused){
-  const t = lastTerm; if(!t) return;
-  const has = inBook(t.text);
-  $('tqResult').innerHTML = termCardHTML(t, has ? '<span class="hint">In review ✓</span>' : '<button class="btn" onclick="addLastTerm()">+ Review</button>')
-    + (reused ? '<p class="hint">From your Terms library (saved earlier).</p>' : '');
-}
-function addLastTerm(){
-  if(!lastTerm) return;
-  const added = termToBook(lastTerm, 'looked up'); save(); updateBadge();
-  toast(added ? 'Added to review ✓' : 'Already in your Word Book (picture added if it had none)');
-  renderLastTerm();
+    const r = await ai('lookupTerm', {term: q, topic: a.topic}, 90000, 5);
+    const b = S.articles.find(x => x.id === a.id); if(!b) return;
+    if(r.term.isPerson){
+      if(curArt === b.id && $('tqMsg')){$('tqMsg').innerHTML = `<b>${esc(r.term.text)}</b> is a person: ${esc(r.term.meaning || '')}<br>People aren’t added to terms, and no picture is saved.`; $('tqBtn').disabled = false;}
+      return;
+    }
+    const t = normTerm(Object.assign({}, r.term, {manual: true}));
+    b.terms = [t].concat(b.terms.filter(x => x.text.toLowerCase() !== t.text.toLowerCase()));
+    touchArt(b);
+    const added = termToBook(t, termTag(b.topic));
+    save(); updateBadge();
+    toast(t.text + ' added to this article' + (added ? ' and your review' : '') + (r.reused ? ' (from your Terms library)' : ''));
+    if(curArt === b.id && artTab === 'terms') renderArticle();
+  }catch(e){
+    if($('tqMsg')){$('tqMsg').innerHTML = '<span class="warn-t">' + esc(e.message) + '</span>'; $('tqBtn').disabled = false;}
+  }
 }
 function renderEditImg(w){
   const cur = editImg || (w.img ? {img: w.img, page: w.imgPage, driveId: w.imgDrive} : null);
